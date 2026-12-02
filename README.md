@@ -214,6 +214,7 @@ This will:
 **Popular apps that work with Issued:**
 - **Panels** (iOS) - Best overall experience
 - **Chunky Reader** (iOS) - Great for iPad
+- **[Glimshelf](https://glimshelf.com/opds)** (iPhone and iPad) - Browse an OPDS catalog and download comics for offline reading
 - **KyBook** (iOS) - Feature-rich
 - **Moon+ Reader** (Android) - Highly customizable
 - And many oders with opds support (please let me know what you use and I'll add it here)

@@ -212,11 +212,11 @@ This will:
 ### On Mobile Apps
 
 **Popular apps that work with Issued:**
-- **Panels** (iOS) - Best overall experience
-- **Chunky Reader** (iOS) - Great for iPad
+- **[Panels](https://panels.app)** (iOS) - Best overall experience
+- **[Chunky Reader](https://apps.apple.com/app/chunky-comic-reader/id663567628)** (iOS) - Great for iPad
 - **[Glimshelf](https://glimshelf.com/opds)** (iPhone and iPad) - Browse an OPDS catalog and download comics for offline reading
-- **KyBook** (iOS) - Feature-rich
-- **Moon+ Reader** (Android) - Highly customizable
+- **[KyBook](https://apps.apple.com/app/kybook-3-ebook-reader/id1348198785)** (iOS) - Feature-rich
+- **[Moon+ Reader](https://play.google.com/store/apps/details?id=com.flyersoft.moonreader)** (Android) - Highly customizable
 - And many oders with opds support (please let me know what you use and I'll add it here)
 
 **How to connect:**

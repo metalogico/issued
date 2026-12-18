@@ -1,28 +1,36 @@
 {% if folders %}
-<section class="mb-8">
-  <h2 class="mb-4 text-lg font-bold text-gray-800">Folders</h2>
-<ul class="cover-grid grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+<section class="{% if comics %}section{% endif %}">
+  {% if comics %}
+  <div class="section-head">
+    <div class="section-title">
+      <h2>Folders</h2>
+      <span class="number">{{ folders|length }}</span>
+    </div>
+  </div>
+  {% endif %}
+  <ul class="cover-grid folder-tiles">
     {% for f in folders %}
-    <li class="flex">
+    <li>
       <a href="{{ url_path(request, 'browse_folder', folder_id=f.id) }}"
-        class="folder-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+        class="folder-tile folder-card"
         data-folder-id="{{ f.id }}">
-        <div
-          class="folder-preview-mosaic relative aspect-[2/3] w-full overflow-hidden bg-gradient-to-br from-violet-50 to-purple-50">
-          <div class="folder-preview-placeholder absolute inset-0 flex items-center justify-center">
-            <i data-lucide="folder" class="h-12 w-12 text-violet-300"></i>
+        <div class="folder-preview-mosaic">
+          <div class="folder-preview-placeholder">
+            <i data-lucide="folder" aria-hidden="true"></i>
           </div>
-          <div class="folder-preview-images absolute inset-0 hidden grid-cols-2 grid-rows-2 gap-1 p-1">
-            <div class="folder-thumb folder-thumb-1 rounded"></div>
-            <div class="folder-thumb folder-thumb-2 rounded"></div>
-            <div class="folder-thumb folder-thumb-3 rounded"></div>
-            <div class="folder-thumb folder-thumb-4 rounded"></div>
+          <div class="folder-preview-images hidden">
+            <div class="folder-thumb folder-thumb-1"></div>
+            <div class="folder-thumb folder-thumb-2"></div>
+            <div class="folder-thumb folder-thumb-3"></div>
+            <div class="folder-thumb folder-thumb-4"></div>
           </div>
         </div>
-        <div class="folder-card-details flex min-h-11 flex-col items-center justify-center p-4">
-          <span class="line-clamp-2 text-center text-sm font-semibold text-gray-800 leading-snug">{{ f.name }}</span>
-          <span class="mt-1.5 shrink-0 text-center text-xs font-medium text-violet-600">{{ f.get('item_count', 0) }}
-            items</span>
+        <div class="folder-label folder-card-details">
+          <span>
+            <i data-lucide="folder" aria-hidden="true"></i>
+            {{ f.name }}
+          </span>
+          <small>{{ f.get('item_count', 0) }} {{ 'item' if f.get('item_count', 0) == 1 else 'items' }}</small>
         </div>
       </a>
     </li>

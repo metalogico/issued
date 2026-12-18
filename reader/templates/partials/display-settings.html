@@ -1,0 +1,90 @@
+<dialog id="display-settings-panel" class="drawer" aria-labelledby="display-panel-title">
+  <div class="panel-head">
+    <h2 id="display-panel-title">Preferences</h2>
+    <button type="button" id="display-settings-close" class="icon-btn" aria-label="Close panel" title="Close">
+      <i data-lucide="x" aria-hidden="true"></i>
+    </button>
+  </div>
+  <div class="panel-body">
+    <div class="pref-block">
+      <span class="pref-label">Page width</span>
+      <div class="option-grid" role="group" aria-label="Page width">
+        <button type="button" class="display-option" data-layout-width="fixed" aria-pressed="false">Fixed</button>
+        <button type="button" class="display-option" data-layout-width="full" aria-pressed="true">Full width</button>
+      </div>
+    </div>
+
+    {% if is_sortable|default(false) %}
+    <div class="pref-block">
+      <span class="pref-label">Sort by</span>
+      <div class="option-grid" role="group" aria-label="Sort order">
+        <button type="button" class="display-option" data-sort-order="az" aria-pressed="true">A → Z</button>
+        <button type="button" class="display-option" data-sort-order="za" aria-pressed="false">Z → A</button>
+        <button type="button" class="display-option" data-sort-order="newest" aria-pressed="false">Newest</button>
+        <button type="button" class="display-option" data-sort-order="oldest" aria-pressed="false">Oldest</button>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="pref-block">
+      <span class="pref-label">Cover size</span>
+      <div class="stepper">
+        <button id="thumbnail-size-decrease" type="button" class="icon-btn" aria-label="Use smaller covers" title="Smaller covers">
+          <i data-lucide="minus" aria-hidden="true"></i>
+        </button>
+        <span id="thumbnail-size-label" class="stepper-value">Medium</span>
+        <button id="thumbnail-size-increase" type="button" class="icon-btn" aria-label="Use larger covers" title="Larger covers">
+          <i data-lucide="plus" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <span>Dark theme</span>
+        <small>Use the dark color palette.</small>
+      </div>
+      <button id="theme-drawer-toggle" type="button" role="switch" aria-checked="false"
+        class="display-switch" aria-label="Toggle dark theme">
+        <span class="display-switch-thumb"></span>
+      </button>
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <span>Folder tree</span>
+        <small>Show expandable library folders in the sidebar.</small>
+      </div>
+      <button id="folder-tree-toggle" type="button" role="switch" aria-checked="true"
+        class="display-switch" aria-label="Toggle folder tree">
+        <span class="display-switch-thumb"></span>
+      </button>
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <span>Borderless collage</span>
+        <small>Show a seamless wall of cover art.</small>
+      </div>
+      <button id="borderless-collage-toggle" type="button" role="switch" aria-checked="false"
+        class="display-switch" aria-label="Toggle borderless collage">
+        <span class="display-switch-thumb"></span>
+      </button>
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <span>Hide file extension</span>
+        <small>Hide the extension on titles.</small>
+      </div>
+      <button id="hide-file-types-toggle" type="button" role="switch" aria-checked="true"
+        class="display-switch" aria-label="Toggle hide file types">
+        <span class="display-switch-thumb"></span>
+      </button>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <span class="panel-version">Issued v{{ app_version }}</span>
+    <button type="button" id="display-settings-done" class="btn primary">Done</button>
+  </div>
+</dialog>

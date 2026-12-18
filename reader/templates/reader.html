@@ -1,82 +1,74 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block body_class %}reader-page{% endblock %}
+
 {% block content %}
-<div class="reader fade-in flex min-h-[100dvh] flex-col sm:min-h-[calc(100vh-5rem)]" data-comic-uuid="{{ comic_uuid }}"
+<div class="reader" data-comic-uuid="{{ comic_uuid }}"
   data-page-count="{{ page_count }}" data-initial-page="{{ initial_page }}"
   data-was-completed="{{ 'true' if was_completed else 'false' }}"
   {% if series_navigation %}data-navigation-url="{{ url_path(request, 'api_comic_navigation', comic_uuid=comic_uuid) }}?context=series"{% endif %}
   tabindex="0"
   title="Tap left/right or use arrow keys to navigate">
 
-  <div
-    class="reader-controls sticky top-0 z-10 mb-3 rounded-2xl bg-white/90 backdrop-blur-xl border border-white/30 px-3 py-3 shadow-lg transition-all duration-300 sm:mb-4 sm:px-6 sm:py-4">
-    <div class="reader-toolbar flex items-center justify-between gap-2 sm:gap-4">
+  <div class="reader-controls">
+    <div class="reader-toolbar">
       {% if breadcrumbs %}
-      <a href="{{ url_path(request, 'browse_folder', folder_id=breadcrumbs[-1].id) }}"
-        class="reader-mobile-back" aria-label="Back to {{ breadcrumbs[-1].name }}" title="Back to {{ breadcrumbs[-1].name }}">
+      <a href="{{ url_path(request, 'browse_folder', folder_id=breadcrumbs[-1].id) }}" class="reader-mobile-back"
+        aria-label="Back to {{ breadcrumbs[-1].name }}" title="Back to {{ breadcrumbs[-1].name }}">
       {% else %}
       <a href="{{ url_path(request, 'browse_root') }}" class="reader-mobile-back" aria-label="Back to library"
         title="Back to library">
       {% endif %}
-        <i data-lucide="chevron-left" aria-hidden="true"></i>
+        <i data-lucide="arrow-left" aria-hidden="true"></i>
       </a>
 
-      <div class="reader-summary flex-1 min-w-0">
+      <div class="reader-summary">
         <div class="reader-desktop-heading">
-          <h1 class="mb-0.5 truncate text-base font-bold text-gray-900 sm:mb-1 sm:text-lg">{{ comic_filename }}</h1>
+          <h1>{{ comic_filename }}</h1>
           {% if issue_title and issue_title != comic_filename %}
-          <p class="mb-0.5 truncate text-sm text-gray-500 sm:mb-1">{{ issue_title }}</p>
+          <p>{{ issue_title }}</p>
           {% endif %}
         </div>
-        <p class="reader-mobile-heading truncate">
+        <p class="reader-mobile-heading">
           {{ breadcrumbs[-1].name if breadcrumbs else comic_filename }}
         </p>
-        <div class="reader-page-status flex items-center gap-2 text-xs sm:gap-3 sm:text-sm">
-          <span class="reader-page-counter font-medium text-gray-600">
+        <div class="reader-page-status">
+          <span class="reader-page-counter">
             <span class="reader-page-label">Page </span>
-            <span id="reader-page-num" class="font-bold text-violet-600" title="Click to jump to page">{{ initial_page
-              }}</span><input id="reader-page-input" type="number" class="hidden font-bold text-violet-600" min="1"
-              max="{{ page_count }}" aria-label="Jump to page">
+            <span id="reader-page-num" title="Click to jump to page">{{ initial_page }}</span><input
+              id="reader-page-input" type="number" class="hidden" min="1" max="{{ page_count }}"
+              aria-label="Jump to page">
             <span class="reader-page-of"> of </span><span class="reader-page-separator" aria-hidden="true">/</span>
             <span id="reader-page-total">{{ page_count }}</span>
           </span>
           {% if series_navigation %}
-          <span class="whitespace-nowrap text-xs font-medium text-gray-500"
-            aria-label="Issue {{ series_navigation.position }} of {{ series_navigation.total }} in this series">
+          <span aria-label="Issue {{ series_navigation.position }} of {{ series_navigation.total }} in this series">
             <span aria-hidden="true">·</span>
-            <span class="hidden sm:inline">Issue </span>{{ series_navigation.position }} of {{ series_navigation.total }}
+            <span class="reader-issue-word">Issue </span>{{ series_navigation.position }} of {{ series_navigation.total }}
           </span>
           {% endif %}
-          <div class="reader-progress-wrap flex-1 max-w-xs" id="reader-progress-wrap" title="Click to jump to page">
-            <div class="progress-bar h-2 rounded-full overflow-hidden">
-              <div id="reader-progress"
-                class="h-full bg-gradient-to-r from-violet-500 to-purple-600 transition-all duration-300"
-                style="width: {{ (initial_page / page_count * 100)|round }}%"></div>
+          <div class="reader-progress-wrap" id="reader-progress-wrap" title="Click to jump to page">
+            <div class="progress-bar">
+              <div id="reader-progress" style="width: {{ (initial_page / page_count * 100)|round }}%"></div>
             </div>
           </div>
         </div>
       </div>
 
       <div id="reader-actions-panel" class="reader-secondary-actions" role="group" aria-label="Reader actions">
-        <div id="reader-tags-wrap" class="reader-tags-wrap mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div id="reader-tags-wrap" class="reader-tags-wrap">
           <span class="reader-mobile-action-heading">Tags</span>
-          <div id="reader-tags-chips" class="flex flex-wrap gap-1.5"></div>
-          <div class="reader-tag-entry flex items-center gap-1">
+          <div id="reader-tags-chips" class="tag-chips" style="margin-bottom:0"></div>
+          <div class="reader-tag-entry">
             <input type="text" id="reader-tag-input" list="reader-tag-suggestions" placeholder="Add tag…"
-              class="rounded-lg border border-gray-200 bg-white/80 px-2.5 py-1 text-xs transition focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-200 w-28"
               autocomplete="off">
             <datalist id="reader-tag-suggestions"></datalist>
-            <button type="button" id="reader-tag-add"
-              class="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 transition hover:bg-violet-100 active:scale-95"
-              aria-label="Add tag">+</button>
+            <button type="button" id="reader-tag-add" aria-label="Add tag">+</button>
           </div>
         </div>
-        <div class="reader-view-actions flex items-center gap-2">
+        <div class="reader-view-actions">
           <span class="reader-mobile-action-heading">Page layout</span>
-          <button type="button" id="btn-spread"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-md transition touch-manipulation hover:bg-violet-50 hover:text-violet-600 active:scale-95"
-            title="Toggle 2-page spread" aria-label="Toggle 2-page spread">
+          <button type="button" id="btn-spread" title="Toggle 2-page spread" aria-label="Toggle 2-page spread">
             <svg id="icon-spread-off" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="9" height="18" rx="1.5" />
@@ -89,9 +81,8 @@
             </svg>
             <span class="reader-mobile-action-label">Two-page spread</span>
           </button>
-          <button type="button" id="btn-cover-sep"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-md transition touch-manipulation hover:bg-violet-50 hover:text-violet-600 active:scale-95"
-            title="First page separate (cover)" aria-label="First page separate" disabled>
+          <button type="button" id="btn-cover-sep" title="First page separate (cover)"
+            aria-label="First page separate" disabled>
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="1" y="3" width="8" height="18" rx="1.5" />
@@ -101,26 +92,31 @@
             <span class="reader-mobile-action-label">Keep cover separate</span>
           </button>
           <div class="reader-sizing-controls" role="group" aria-label="Page sizing">
-            <button type="button" data-reader-fit="width"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-md transition touch-manipulation hover:bg-violet-50 hover:text-violet-600 active:scale-95"
-              title="Fit width" aria-label="Fit width" aria-pressed="false">
+            <button type="button" data-reader-fit="width" title="Fit width" aria-label="Fit width"
+              aria-pressed="false">
               <i data-lucide="move-horizontal" aria-hidden="true"></i>
               <span class="reader-mobile-action-label">Fit width</span>
             </button>
-            <button type="button" data-reader-fit="height"
-              class="btn-view-active flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-md transition touch-manipulation hover:bg-violet-50 hover:text-violet-600 active:scale-95"
-              title="Fit height" aria-label="Fit height" aria-pressed="true">
+            <button type="button" class="btn-view-active" data-reader-fit="height" title="Fit height"
+              aria-label="Fit height" aria-pressed="true">
               <i data-lucide="move-vertical" aria-hidden="true"></i>
               <span class="reader-mobile-action-label">Fit height</span>
             </button>
           </div>
+          <button type="button" id="btn-zoom" title="Toggle zoom (Z)" aria-label="Toggle zoom">
+            <i data-lucide="zoom-in" aria-hidden="true"></i>
+            <span class="reader-mobile-action-label">Toggle zoom</span>
+          </button>
+          <button type="button" class="comic-info-btn" data-comic-uuid="{{ comic_uuid }}"
+            title="Issue details" aria-label="Issue details">
+            <i data-lucide="info" aria-hidden="true"></i>
+            <span class="reader-mobile-action-label">Issue details</span>
+          </button>
         </div>
       </div>
 
-      <div class="reader-primary-actions flex items-center gap-2">
-        <button type="button" id="fullscreen-toggle"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-md transition touch-manipulation hover:bg-violet-50 hover:text-violet-600 active:scale-95"
-          title="Toggle fullscreen (F)" aria-label="Fullscreen">
+      <div class="reader-primary-actions">
+        <button type="button" id="fullscreen-toggle" title="Toggle fullscreen (F)" aria-label="Fullscreen">
           <svg id="fullscreen-icon-enter" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
@@ -142,199 +138,175 @@
   </div>
 
   {% if series_navigation %}
-  <div id="reader-progress-error" class="mb-3 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-    role="alert" aria-live="assertive">
+  <div id="reader-progress-error" class="hidden" role="alert" aria-live="assertive">
     Reading progress could not be saved. Please try again before leaving this issue.
   </div>
   {% endif %}
 
-  <div
-    class="reader-image-wrap flex min-h-[50vh] flex-1 items-center justify-center overflow-hidden rounded-2xl bg-gray-900 p-2 shadow-2xl cursor-pointer touch-manipulation select-none sm:min-h-[500px] sm:rounded-3xl sm:p-4"
+  <div class="reader-image-wrap"
     role="img" aria-label="Comic page – tap near an edge to navigate, double-tap the center to zoom"
     data-zoomed="false" title="Tap near an edge to navigate; double-tap to zoom">
     <div id="reader-spinner" class="reader-spinner" aria-label="Loading page"></div>
     <div id="reader-pages" class="reader-pages">
-      <img id="reader-image" src="{{ url_path(request, 'api_comic_page', comic_uuid=comic_uuid, page_num=initial_page) }}"
-        alt="Page {{ initial_page }}"
-        class="max-h-[75dvh] max-w-full rounded-lg shadow-2xl transition-opacity duration-300 select-none pointer-events-none sm:max-h-[80vh]"
-        draggable="false">
-      <img id="reader-image-right" alt=""
-        class="hidden max-h-[75dvh] max-w-full rounded-lg shadow-2xl transition-opacity duration-300 select-none pointer-events-none sm:max-h-[80vh]"
-        draggable="false">
+      <img id="reader-image"
+        src="{{ url_path(request, 'api_comic_page', comic_uuid=comic_uuid, page_num=initial_page) }}"
+        alt="Page {{ initial_page }}" draggable="false">
+      <img id="reader-image-right" alt="" class="hidden" draggable="false">
     </div>
   </div>
 
   {% if series_navigation %}
-  <section id="reader-series-end" class="mt-4 hidden rounded-2xl border border-violet-200 bg-white p-4 shadow-lg sm:p-5"
-    aria-live="polite">
+  <section id="reader-series-end" class="hidden" aria-live="polite">
     {% if series_navigation.next %}
-    <div class="flex items-center gap-4">
-      <img src="{{ series_navigation.next.thumbnail_url }}" alt=""
-        class="h-28 w-20 shrink-0 rounded-lg bg-gray-100 object-cover shadow"
-        onerror="this.classList.add('invisible')">
-      <div class="min-w-0 flex-1">
-        <p class="text-xs font-semibold uppercase tracking-wide text-violet-600">Up next</p>
-        <h2 class="mt-1 truncate text-lg font-bold text-gray-900">
-          {{ series_navigation.next.title or series_navigation.next.filename }}
-        </h2>
+    <div class="reader-end-inner">
+      <img src="{{ series_navigation.next.thumbnail_url }}" alt="" onerror="this.classList.add('hidden')">
+      <div class="reader-end-copy">
+        <p class="eyebrow" style="margin-bottom:2px">Up next</p>
+        <h2>{{ series_navigation.next.title or series_navigation.next.filename }}</h2>
         {% if series_navigation.missing_issues_to_next %}
-        <p class="mt-1 text-sm font-medium text-amber-700">
+        <p class="reader-end-gaps">
           Missing issue{% if series_navigation.missing_issues_to_next|length > 1 %}s{% endif %}:
           {{ series_navigation.missing_issues_to_next|join(', ') }}
         </p>
         {% endif %}
-        <a href="{{ series_navigation.next.reader_url }}"
-          class="reader-comic-link mt-3 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700">
+        <a href="{{ series_navigation.next.reader_url }}" class="btn primary reader-comic-link">
           Read next issue
-          <i data-lucide="arrow-right" class="h-4 w-4"></i>
+          <i data-lucide="arrow-right" aria-hidden="true"></i>
         </a>
       </div>
     </div>
     {% else %}
-    <div class="text-center">
-      <i data-lucide="circle-check" class="mx-auto h-10 w-10 text-emerald-500"></i>
-      <h2 class="mt-2 text-lg font-bold text-gray-900">End of series</h2>
-      <a href="{{ series_navigation.return_url }}"
-        class="mt-3 inline-flex items-center gap-2 rounded-xl border border-violet-200 px-4 py-2.5 text-sm font-semibold text-violet-700 transition hover:bg-violet-50">
-        Back to series
-      </a>
+    <div class="reader-end-complete">
+      <div>
+        <i data-lucide="circle-check" aria-hidden="true"></i>
+        <h2>End of series</h2>
+      </div>
+      <a href="{{ series_navigation.return_url }}" class="btn">Back to series</a>
     </div>
     {% endif %}
   </section>
   {% endif %}
 
-  <nav class="reader-navigation mt-4 flex justify-center gap-3 sm:mt-6 sm:gap-4"
-    style="transition: transform 0.3s ease, opacity 0.3s ease;">
-    <button type="button" id="reader-prev"
-      class="reader-nav-btn group flex min-h-[48px] min-w-[48px] flex-1 max-w-[180px] items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 font-semibold text-gray-700 shadow-lg transition-all touch-manipulation hover:shadow-xl hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-lg sm:min-w-0 sm:max-w-none sm:px-6"
-      disabled aria-label="Previous page">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-        class="transition-transform group-hover:-translate-x-1">
-        <path d="m15 18-6-6 6-6" />
-      </svg>
+  <nav class="reader-navigation">
+    <button type="button" id="reader-prev" class="reader-nav-btn" disabled aria-label="Previous page">
+      <i data-lucide="chevron-left" aria-hidden="true"></i>
       <span class="reader-nav-label">Previous</span>
     </button>
-    <button type="button" id="reader-next"
-      class="reader-nav-btn group flex min-h-[48px] min-w-[48px] flex-1 max-w-[180px] items-center justify-center gap-2 rounded-2xl bg-violet-600 hover:bg-violet-700 px-4 py-3 font-semibold text-white shadow-lg transition touch-manipulation active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-0 sm:max-w-none sm:px-6"
-      aria-label="Next page">
+    <button type="button" id="reader-next" class="reader-nav-btn primary" aria-label="Next page">
       <span class="reader-nav-label">Next</span>
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-        class="transition-transform group-hover:translate-x-1">
-        <path d="m9 18 6-6-6-6" />
-      </svg>
+      <i data-lucide="chevron-right" aria-hidden="true"></i>
     </button>
   </nav>
 
-  <div class="reader-hints mt-4 text-center sm:mt-6" style="transition: opacity 0.3s ease;">
-    <p class="reader-mobile-hint text-xs text-gray-500">Tap edges to turn · Double-tap to zoom</p>
-    <p class="reader-desktop-hint text-xs text-gray-500 sm:text-sm">
-      <kbd class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-700 shadow">←</kbd>
-      <span class="mx-2">and</span>
-      <kbd class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-700 shadow">→</kbd>
-      <span class="mx-2">to navigate</span>
-      <span class="mx-2">·</span>
-      <kbd class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-700 shadow">F</kbd>
-      <span class="mx-2">or</span>
-      <kbd class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-700 shadow">ESC</kbd>
-      <span class="ml-2">for fullscreen</span>
-      <span class="mx-2">·</span>
-      <kbd class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-700 shadow">Z</kbd>
-      <span class="ml-2">or double-tap to zoom</span>
-      <span class="mx-2">·</span>
-      <span class="mx-2">click page number or progress bar to jump</span>
+  <div class="reader-hints">
+    <p class="reader-mobile-hint">Tap edges to turn · Double-tap to zoom</p>
+    <p class="reader-desktop-hint">
+      <kbd>←</kbd> <kbd>→</kbd> to navigate ·
+      <kbd>F</kbd> or <kbd>ESC</kbd> for fullscreen ·
+      <kbd>Z</kbd> or double-click to zoom ·
+      click page number or progress bar to jump
     </p>
   </div>
 </div>
+
+{% include 'partials/info-panel.html' %}
 {% endblock %}
+
 {% block scripts %}
 <script type="module" src="{{ url_path(request, 'reader_static', path='/js/reader.js') }}"></script>
+<script src="{{ url_path(request, 'reader_static', path='/js/browser.js') }}"></script>
 <script>
-  (function () {
+  (() => {
     const comicUuid = document.querySelector('.reader[data-comic-uuid]')?.dataset.comicUuid;
     if (!comicUuid) return;
 
-    let _tags = [];
+    let tags = [];
 
-    function renderChips(tags) {
+    function renderChips(list) {
       const container = document.getElementById('reader-tags-chips');
       if (!container) return;
       container.innerHTML = '';
-      tags.forEach(function (tag) {
+      list.forEach((tag) => {
         const chip = document.createElement('span');
-        chip.className = 'inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-700';
+        chip.className = 'tag-chip';
         const link = document.createElement('a');
         link.href = '/reader/tags/' + encodeURIComponent(tag);
-        link.className = 'hover:underline';
         link.textContent = tag;
         const del = document.createElement('button');
         del.type = 'button';
-        del.className = 'ml-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-violet-400 hover:bg-violet-200 hover:text-violet-700 transition';
-        del.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:9px;height:9px"><path d="M18 6 6 18M6 6l12 12"/></svg>';
         del.title = 'Remove tag';
-        del.addEventListener('click', function () { saveTagsRemove(tag); });
+        del.setAttribute('aria-label', `Remove tag ${tag}`);
+        del.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+        del.addEventListener('click', () => saveTags(tags.filter((t) => t !== tag)));
         chip.appendChild(link);
         chip.appendChild(del);
         container.appendChild(chip);
       });
     }
 
-    function saveTags(tags) {
-      fetch('/reader/api/comic/' + comicUuid + '/tags', {
+    function saveTags(nextTags) {
+      fetch('/reader/api/comic/' + encodeURIComponent(comicUuid) + '/tags', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tags: tags }),
+        body: JSON.stringify({ tags: nextTags }),
       })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          if (data.ok) { _tags = data.tags; renderChips(_tags); }
-        });
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.ok) {
+            tags = data.tags || [];
+            renderChips(tags);
+          }
+        })
+        .catch(() => {});
     }
 
-    function saveTagsAdd(name) {
-      name = name.trim();
-      if (!name) return;
-      if (_tags.some(function (t) { return t.toLowerCase() === name.toLowerCase(); })) return;
-      saveTags(_tags.concat([name]));
-    }
-
-    function saveTagsRemove(name) {
-      saveTags(_tags.filter(function (t) { return t !== name; }));
+    function addTag(name) {
+      const clean = name.trim();
+      if (!clean) return;
+      if (tags.some((t) => t.toLowerCase() === clean.toLowerCase())) return;
+      saveTags(tags.concat([clean]));
     }
 
     function loadSuggestions() {
       fetch('/reader/api/tags')
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
+        .then((r) => r.json())
+        .then((data) => {
           const dl = document.getElementById('reader-tag-suggestions');
           if (!dl) return;
           dl.innerHTML = '';
-          (data.tags || []).forEach(function (t) {
+          (data.tags || []).forEach((t) => {
             const opt = document.createElement('option');
             opt.value = t;
             dl.appendChild(opt);
           });
-        });
+        })
+        .catch(() => {});
     }
 
-    // Load existing tags on page load
-    fetch('/reader/api/comic/' + comicUuid + '/tags')
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        _tags = data.tags || [];
-        renderChips(_tags);
+    fetch('/reader/api/comic/' + encodeURIComponent(comicUuid) + '/tags')
+      .then((r) => r.json())
+      .then((data) => {
+        tags = data.tags || [];
+        renderChips(tags);
         loadSuggestions();
-      });
+      })
+      .catch(() => {});
 
     const input = document.getElementById('reader-tag-input');
     const addBtn = document.getElementById('reader-tag-add');
     if (input && addBtn) {
-      addBtn.addEventListener('click', function () { saveTagsAdd(input.value); input.value = ''; });
-      input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); saveTagsAdd(input.value); input.value = ''; }
+      addBtn.addEventListener('click', () => {
+        addTag(input.value);
+        input.value = '';
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addTag(input.value);
+          input.value = '';
+        }
       });
     }
-  }());
+  })();
 </script>
 {% endblock %}

@@ -31,6 +31,7 @@ import { createReaderSizing } from './reader-sizing.js';
   const iconSpreadOff = $('#icon-spread-off');
   const iconSpreadOn = $('#icon-spread-on');
   const btnCoverSep = $('#btn-cover-sep');
+  const btnZoom = $('#btn-zoom');
   const readerControls = $('.reader-controls');
   const actionsToggle = $('#reader-actions-toggle');
   const actionsPanel = $('#reader-actions-panel');
@@ -401,6 +402,12 @@ import { createReaderSizing } from './reader-sizing.js';
   comicLinks.forEach((link) => link.addEventListener('click', navigateToComic));
   btnSpread.addEventListener('click', () => { toggleSpread(); showControls(); });
   btnCoverSep.addEventListener('click', () => { toggleCoverSep(); showControls(); });
+  btnZoom?.addEventListener('click', () => {
+    interactions?.toggleZoomAtCenter();
+    btnZoom.classList.toggle('btn-view-active', Boolean(interactions?.isZoomed()));
+    closeMobileActions(true);
+    showControls();
+  });
   reader.querySelectorAll('[data-reader-fit]').forEach(button => {
     button.addEventListener('click', () => { closeMobileActions(true); showControls(); });
   });
@@ -411,6 +418,10 @@ import { createReaderSizing } from './reader-sizing.js';
     if (e.key === 'Escape' && mobileActionsOpen) {
       e.preventDefault();
       closeMobileActions(true);
+      return;
+    }
+
+    if (document.querySelector('dialog[open]')) {
       return;
     }
 

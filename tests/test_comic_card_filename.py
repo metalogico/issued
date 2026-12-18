@@ -37,11 +37,11 @@ def test_comic_filename_markup():
 
     readme = render_comic_filename("README")
     assert EXTENSION not in readme
-    assert '<span class="line-clamp-2 block text-center text-sm font-medium text-gray-800">README</span>' in readme
+    assert '<span class="comic-title-text">README</span>' in readme
 
     dotfile = render_comic_filename(".cbz")
     assert EXTENSION not in dotfile
-    assert '<span class="line-clamp-2 block text-center text-sm font-medium text-gray-800">.cbz</span>' in dotfile
+    assert '<span class="comic-title-text">.cbz</span>' in dotfile
 
 
 def test_continue_reading_title_hides_with_the_same_extension_span():
@@ -57,7 +57,6 @@ def test_continue_reading_title_hides_with_the_same_extension_span():
         request=None,
     )
 
-    assert "text-xs" in html
     assert f'Issue 1<span class="{EXTENSION}">.cbz</span>' in html
     assert "12 pages" in html
 
@@ -71,7 +70,6 @@ def test_last_added_and_table_titles_use_the_extension_span():
         last_added_comics=[comic],
         request=None,
     )
-    assert "text-xs" in last_added
     assert f'Archive.tar<span class="{EXTENSION}">.cbz</span>' in last_added
     assert "20 pages" in last_added
 
@@ -79,7 +77,4 @@ def test_last_added_and_table_titles_use_the_extension_span():
         "{% from 'partials/comics-section.html' import comic_table %}"
         "{{ comic_table(comics, request) }}"
     ).render(comics=[comic], request=None)
-    assert (
-        '<p class="font-semibold text-gray-900 leading-snug line-clamp-2">'
-        f'Archive.tar<span class="{EXTENSION}">.cbz</span></p>'
-    ) in table
+    assert f'<strong>Archive.tar<span class="{EXTENSION}">.cbz</span></strong>' in table

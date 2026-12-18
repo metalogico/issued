@@ -24,6 +24,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from .. import __version__
 from ..logging_config import get_logger  # noqa: F401 – keep for patching compat
 from ..config import get_config  # noqa: F401 – re-exported for monkeypatching in tests
 from .middleware import (
@@ -81,7 +82,7 @@ class RevalidatedStaticFiles(StaticFiles):
         return response
 
 
-app = FastAPI(title="Issued OPDS", lifespan=_lifespan)
+app = FastAPI(title="Issued OPDS", version=__version__, lifespan=_lifespan)
 app.add_middleware(ReaderAuthMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 

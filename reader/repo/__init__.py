@@ -10,6 +10,9 @@ from .folders import (
     get_subfolders_with_item_count,
     get_breadcrumbs_for_folder,
     get_folder_preview_thumbnails,
+    get_folder_tree,
+    get_folder_ancestor_ids,
+    get_sidebar_counts,
 )
 from .comics import (
     get_comics_in_folder,
@@ -54,7 +57,8 @@ from .ongoing import (
 __all__ = [
     "get_top_folders", "add_folder_item_counts", "get_folder",
     "get_subfolders_with_item_count", "get_breadcrumbs_for_folder",
-    "get_folder_preview_thumbnails",
+    "get_folder_preview_thumbnails", "get_folder_tree",
+    "get_folder_ancestor_ids", "get_sidebar_counts",
     "get_comics_in_folder", "get_last_added_comics", "get_continue_reading_comics",
     "get_series_comics", "get_series_comics_for_comic",
     "search_comics", "search_comics_grouped",

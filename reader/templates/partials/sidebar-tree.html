@@ -1,0 +1,18 @@
+{% macro render_tree(nodes, active_folder_ancestors, active_folder_id, request) -%}
+{% for node in nodes %}
+  {% if node.children %}
+  <details {% if node.id in active_folder_ancestors %}open{% endif %}>
+    <summary>
+      <a href="{{ url_path(request, 'browse_folder', folder_id=node.id) }}"
+         {% if node.id == active_folder_id %}aria-current="page"{% endif %}>{{ node.name }}</a>
+    </summary>
+    <div class="tree-children">
+      {{ render_tree(node.children, active_folder_ancestors, active_folder_id, request) }}
+    </div>
+  </details>
+  {% else %}
+  <a href="{{ url_path(request, 'browse_folder', folder_id=node.id) }}"
+     {% if node.id == active_folder_id %}aria-current="page"{% endif %}>{{ node.name }}</a>
+  {% endif %}
+{% endfor %}
+{%- endmacro %}

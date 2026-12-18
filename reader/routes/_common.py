@@ -9,7 +9,9 @@ from urllib.parse import quote
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
+from server import __version__
 from server.config import get_config
+from .. import repo
 from ..repo.folders import get_folder
 from ..repo.ongoing import folder_is_leaf, is_ongoing_series
 
@@ -32,6 +34,7 @@ def url_path(request: Request, route_name: str, **path_params) -> str:
 
 
 templates.env.globals["url_path"] = url_path
+templates.env.globals["app_version"] = __version__
 
 
 def path_segment(value: object) -> str:
@@ -69,3 +72,32 @@ def _folder_ongoing_context(conn, folder_id: int | None) -> dict:
     is_leaf = folder_is_leaf(conn, folder_id)
     is_ongoing = is_ongoing_series(conn, folder_id) if is_leaf else False
     return {"is_leaf": is_leaf, "is_ongoing": is_ongoing}
+
+
+def _sidebar_context(
+    conn,
+    active_nav: str,
+    active_folder_id: int | None = None,
+) -> dict:
+    """Shared sidebar navigation tree, active path, counts, and auth flag."""
+    return {
+        "folder_tree": repo.get_folder_tree(conn),
+        "active_folder_ancestors": repo.get_folder_ancestor_ids(conn, active_folder_id),
+        "active_folder_id": active_folder_id,
+        "active_nav": active_nav,
+        "sidebar_counts": repo.get_sidebar_counts(conn),
+        "library_title": _library_title(),
+        "reader_auth_enabled": _reader_auth_enabled(),
+    }
+
+
+def _series_summary_context(comics: list[dict]) -> dict | None:
+    """Header summary stats for a leaf series folder with comics."""
+    if not comics:
+        return None
+    return {
+        "cover_uuid": comics[0]["uuid"],
+        "issue_count": len(comics),
+        "completed_count": sum(1 for c in comics if c.get("is_completed")),
+        "year": next((c.get("year") for c in comics if c.get("year")), None),
+    }

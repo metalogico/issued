@@ -33,7 +33,7 @@ def get_initial_page(conn, comic_uuid: str, page_count: int) -> int:
 def get_metadata(conn, comic_uuid: str) -> dict | None:
     """Full metadata dict for comic (filename, uuid, all meta fields). None if comic not found."""
     cur = conn.execute(
-        "SELECT id, uuid, filename FROM comics WHERE uuid = ?",
+        "SELECT id, uuid, filename, format, page_count FROM comics WHERE uuid = ?",
         (comic_uuid,),
     )
     row = cur.fetchone()
@@ -42,7 +42,7 @@ def get_metadata(conn, comic_uuid: str) -> dict | None:
     comic_id = row["id"]
     cur = conn.execute(
         "SELECT title, series, issue_number, publisher, year, month, writer, penciller, artist, "
-        "summary, notes, web, language_iso, score, genre "
+        "summary, notes, web, language_iso, score, genre, current_page, is_completed, last_read_at "
         "FROM metadata WHERE comic_id = ?",
         (comic_id,),
     )
@@ -50,6 +50,8 @@ def get_metadata(conn, comic_uuid: str) -> dict | None:
     out = {
         "uuid": row["uuid"],
         "filename": row["filename"],
+        "format": row["format"],
+        "page_count": row["page_count"],
         "title": None,
         "series": None,
         "issue_number": None,
@@ -65,13 +67,16 @@ def get_metadata(conn, comic_uuid: str) -> dict | None:
         "language_iso": None,
         "score": None,
         "genre": None,
+        "current_page": None,
+        "is_completed": False,
+        "last_read_at": None,
     }
     if meta:
         for k in out:
-            if k in ("uuid", "filename"):
+            if k in ("uuid", "filename", "format", "page_count"):
                 continue
             if k in meta.keys():
-                out[k] = meta[k]
+                out[k] = bool(meta[k]) if k == "is_completed" else meta[k]
     return out
 
 

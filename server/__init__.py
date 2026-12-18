@@ -9,3 +9,5 @@ Modules:
 - config: INI parsing and config object
 """
 
+__version__ = "0.3.0"
+

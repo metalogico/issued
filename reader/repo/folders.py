@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 
 def get_top_folders(conn) -> list[dict]:
     """Top-level folders (parent_id IS NULL), ordered by name."""
@@ -144,3 +146,87 @@ def get_folder_preview_thumbnails(conn, folder_id: int, limit: int = 3) -> list[
                 result.append(row["uuid"])
 
     return result
+
+
+def get_folder_tree(conn) -> list[dict]:
+    """Return nested folder tree from a single query ordered case-insensitively."""
+    cur = conn.execute(
+        "SELECT id, name, parent_id FROM folders ORDER BY name COLLATE NOCASE"
+    )
+    nodes: dict[int, dict] = {}
+    ordered_rows: list[dict] = []
+    for row in cur.fetchall():
+        node = {
+            "id": int(row["id"]),
+            "name": row["name"],
+            "parent_id": int(row["parent_id"]) if row["parent_id"] is not None else None,
+            "children": [],
+            "is_leaf": True,
+        }
+        nodes[node["id"]] = node
+        ordered_rows.append(node)
+
+    roots: list[dict] = []
+    for node in ordered_rows:
+        parent_id = node["parent_id"]
+        if parent_id is not None and parent_id in nodes:
+            parent = nodes[parent_id]
+            parent["children"].append(node)
+            parent["is_leaf"] = False
+        else:
+            roots.append(node)
+    return roots
+
+
+def get_folder_ancestor_ids(conn, folder_id: int | None) -> set[int]:
+    """Return set of ancestor folder IDs (including folder_id itself)."""
+    ancestors: set[int] = set()
+    current_id = folder_id
+    while current_id is not None and current_id not in ancestors:
+        ancestors.add(current_id)
+        cur = conn.execute(
+            "SELECT parent_id FROM folders WHERE id = ?",
+            (current_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            break
+        current_id = row["parent_id"]
+    return ancestors
+
+
+def get_sidebar_counts(conn) -> dict[str, int]:
+    """Return aggregate counts for the sidebar navigation badges."""
+    total_comics = int(conn.execute("SELECT COUNT(*) FROM comics").fetchone()[0])
+
+    try:
+        continue_count = int(
+            conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM comics c
+                INNER JOIN metadata m ON m.comic_id = c.id
+                WHERE (m.current_page IS NOT NULL AND m.current_page > 0 OR m.last_read_at IS NOT NULL)
+                  AND (m.is_completed IS NULL OR m.is_completed = 0)
+                """
+            ).fetchone()[0]
+        )
+    except sqlite3.OperationalError:
+        continue_count = 0
+
+    try:
+        ongoing_count = int(conn.execute("SELECT COUNT(*) FROM ongoing_series").fetchone()[0])
+    except sqlite3.OperationalError:
+        ongoing_count = 0
+
+    try:
+        tags_count = int(conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0])
+    except sqlite3.OperationalError:
+        tags_count = 0
+
+    return {
+        "total_comics": total_comics,
+        "continue_count": continue_count,
+        "ongoing_count": ongoing_count,
+        "tags_count": tags_count,
+    }

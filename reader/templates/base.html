@@ -1,5 +1,6 @@
+{% from 'partials/sidebar-tree.html' import render_tree %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
   <meta charset="UTF-8">
@@ -18,115 +19,172 @@
         const savedThumbnailSize = localStorage.getItem('issued-thumbnail-size');
         const savedBorderless = localStorage.getItem('issued-borderless-collage');
         const savedHideFileTypes = localStorage.getItem('issued-hide-file-types');
+        const savedFolderTree = localStorage.getItem('issued-folder-tree');
 
-        root.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
-        root.dataset.layoutWidth = ['fixed', 'full'].includes(savedLayoutWidth) ? savedLayoutWidth : 'fixed';
+        const theme = savedTheme || (prefersDark ? 'dark' : 'light');
+        root.dataset.theme = theme;
+        root.dataset.layoutWidth = ['fixed', 'full'].includes(savedLayoutWidth) ? savedLayoutWidth : 'full';
         root.dataset.thumbnailSize = [
           'tiny', 'extra-small', 'small', 'medium', 'large', 'extra-large', 'huge'
         ].includes(savedThumbnailSize)
           ? savedThumbnailSize
           : 'medium';
         root.dataset.borderless = savedBorderless === 'true' ? 'true' : 'false';
-        root.dataset.hideFileTypes = savedHideFileTypes === 'true' ? 'true' : 'false';
+        root.dataset.hideFileTypes = savedHideFileTypes === 'false' ? 'false' : 'true';
+        root.dataset.folderTree = savedFolderTree === 'false' ? 'false' : 'true';
+        const savedSidebarWidth = parseInt(localStorage.getItem('issued-sidebar-width') || '', 10);
+        if (!Number.isNaN(savedSidebarWidth)) {
+          const clampedSidebar = Math.min(480, Math.max(220, savedSidebarWidth));
+          root.style.setProperty('--sidebar', `${clampedSidebar}px`);
+        }
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#14121a' : '#7c3aed');
       } catch (_) {
         root.dataset.theme = 'light';
-        root.dataset.layoutWidth = 'fixed';
+        root.dataset.layoutWidth = 'full';
         root.dataset.thumbnailSize = 'medium';
         root.dataset.borderless = 'false';
-        root.dataset.hideFileTypes = 'false';
+        root.dataset.hideFileTypes = 'true';
+        root.dataset.folderTree = 'true';
       }
     })();
   </script>
-  <script src="{{ url_path(request, 'reader_static', path='/js/tailwind.js') }}"></script>
-  <script src="{{ url_path(request, 'reader_static', path='/js/htmx.min.js') }}"></script>
-  <script src="{{ url_path(request, 'reader_static', path='/js/sweetalert2.all.min.js') }}"></script>
   <script src="{{ url_path(request, 'reader_static', path='/js/lucide.min.js') }}"></script>
   <link rel="icon" type="image/svg+xml" href="{{ url_path(request, 'reader_static', path='/img/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_path(request, 'reader_static', path='/css/style.css') }}">
   {% block head %}{% endblock %}
 </head>
 
-<body
-  class="min-h-screen bg-gradient-to-br from-violet-50 via-white to-purple-50 text-gray-900 antialiased pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] {% block body_class %}{% endblock %}">
-  <header class="site-header border-b border-violet-100 bg-white/80 py-3 sm:py-4 backdrop-blur-md shadow-sm">
-    <div class="layout-container mx-auto max-w-6xl px-3 sm:px-4">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
-        <div class="flex shrink-0 justify-center lg:justify-start">
-          <a href="{{ url_path(request, 'browse_root') }}"
-            class="font-mono text-base font-bold tracking-tight no-underline sm:text-xl touch-manipulation hover:opacity-80 transition-all inline-block"
-            title="Library">
-            <pre
-              class="m-0 whitespace-pre text-[0.4rem] leading-tight sm:text-[0.5rem] bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-transparent"> __     ______     ______     __  __     ______     _____    
-/\ \   /\  ___\   /\  ___\   /\ \/\ \   /\  ___\   /\  __-.  
-\ \ \  \ \___  \  \ \___  \  \ \ \_\ \  \ \  __\   \ \ \/\ \ 
- \ \_\  \/\_____\  \/\_____\  \ \_____\  \ \_____\  \ \____- 
-  \/_/   \/_____/   \/_____/   \/_____/   \/_____/   \/____/</pre>
-          </a>
-        </div>
-        <div class="min-w-0 flex-1 flex justify-center px-0 lg:px-2">
-          <form action="{{ url_path(request, 'browse_search') }}" method="get" role="search" class="w-full max-w-md">
-            <input type="search" name="q" value="{{ request.query_params.get('q', '') }}"
-              placeholder="Search your comics…"
-              class="w-full rounded-xl border-2 border-violet-200 bg-white px-4 py-3 text-base placeholder-gray-400 shadow-sm transition-all focus:border-violet-400 focus:ring-2 focus:ring-violet-200 focus:outline-none touch-manipulation min-h-[44px] sm:py-2 sm:text-sm sm:min-h-0"
-              aria-label="Search" inputmode="search" autocomplete="off">
-          </form>
-        </div>
-        <nav
-          class="flex shrink-0 flex-nowrap items-center justify-center gap-1 sm:gap-2 lg:justify-end"
-          aria-label="Main">
-          <a href="{{ url_path(request, 'browse_root') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Home</a>
-          <a href="{{ url_path(request, 'browse_ongoings') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Ongoing</a>
-          <a href="{{ url_path(request, 'browse_tags') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Tags</a>
-          <a href="{{ url_path(request, 'browse_last_added') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Recent</a>
-          {% if reader_auth_enabled %}
-          <form action="{{ url_path(request, 'reader_logout') }}" method="post" class="inline">
-            <button type="submit"
-              class="rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-violet-50 hover:text-violet-700 touch-manipulation cursor-pointer">Logout</button>
-          </form>
-          {% endif %}
-          <button type="button" id="scan-library-btn" title="Scan library" aria-label="Scan library"
-            class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-violet-200 bg-white text-gray-600 shadow-sm transition hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-60 touch-manipulation">
-            <i data-lucide="refresh-cw" class="h-4 w-4"></i>
-          </button>
-          <button type="button" id="theme-toggle" title="Switch to dark mode" aria-label="Switch to dark mode"
-            aria-pressed="false"
-            class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-violet-200 bg-white text-gray-600 shadow-sm transition hover:bg-violet-50 hover:text-violet-700 touch-manipulation">
-            <i data-lucide="moon" class="theme-moon h-4 w-4"></i>
-            <i data-lucide="sun" class="theme-sun h-4 w-4"></i>
-          </button>
-        </nav>
-      </div>
-      {% if breadcrumbs %}
-      <nav class="mt-3 flex items-center gap-2 text-sm">
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Skip to content</a>
+  <button type="button" id="sidebar-scrim" class="sidebar-scrim" aria-label="Close navigation"></button>
+
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_path(request, 'browse_root') }}" aria-label="{{ library_title|default('Issued') }} — Library">
+      <img src="{{ url_path(request, 'reader_static', path='/img/logo.svg') }}" alt="" width="40" height="40">
+      <span class="brand-wordmark">issued<span>.</span></span>
+    </a>
+
+    <div class="sidebar-scroll">
+      <nav aria-label="Main">
         <a href="{{ url_path(request, 'browse_root') }}"
-          class="flex items-center gap-1 text-violet-600 hover:text-violet-700" aria-label="Home">
-          <i data-lucide="house" class="h-[18px] w-[18px]"></i>
-          <span class="font-medium">Home</span>
+          class="nav-link {% if active_nav|default('') == 'library' %}active{% endif %}"
+          {% if active_nav|default('') == 'library' and not active_folder_id %}aria-current="page"{% endif %}>
+          <i data-lucide="library" aria-hidden="true"></i>
+          <span>Library</span>
+          {% if sidebar_counts is defined %}
+          <span class="count">{{ sidebar_counts.total_comics }}</span>
+          {% endif %}
         </a>
-        {% for crumb in breadcrumbs %}
-        <span class="text-gray-300">/</span>
-        {% if crumb.id %}
-        <a href="{{ url_path(request, 'browse_folder', folder_id=crumb.id) }}"
-          class="font-medium text-violet-600 hover:text-violet-700">{{ crumb.name }}</a>
-        {% else %}
-        <span class="font-medium text-gray-600">{{ crumb.name }}</span>
+
+        {% if folder_tree is defined and folder_tree %}
+        <nav class="tree" aria-label="Library folders">
+          {{ render_tree(folder_tree, active_folder_ancestors|default([]), active_folder_id|default(none), request) }}
+        </nav>
         {% endif %}
-        {% endfor %}
+
+        <a href="{{ url_path(request, 'browse_continue') }}"
+          class="nav-link {% if active_nav|default('') == 'continue' %}active{% endif %}"
+          {% if active_nav|default('') == 'continue' %}aria-current="page"{% endif %}>
+          <i data-lucide="book-open" aria-hidden="true"></i>
+          <span>Continue reading</span>
+          {% if sidebar_counts is defined %}
+          <span id="sidebar-continue-count" class="count">{{ sidebar_counts.continue_count }}</span>
+          {% endif %}
+        </a>
+
+        <a href="{{ url_path(request, 'browse_last_added') }}"
+          class="nav-link {% if active_nav|default('') == 'recent' %}active{% endif %}"
+          {% if active_nav|default('') == 'recent' %}aria-current="page"{% endif %}>
+          <i data-lucide="clock-3" aria-hidden="true"></i>
+          <span>Recent</span>
+        </a>
+
+        <a href="{{ url_path(request, 'browse_ongoings') }}"
+          class="nav-link {% if active_nav|default('') == 'ongoing' %}active{% endif %}"
+          {% if active_nav|default('') == 'ongoing' %}aria-current="page"{% endif %}>
+          <i data-lucide="bookmark" aria-hidden="true"></i>
+          <span>Ongoing</span>
+          {% if sidebar_counts is defined %}
+          <span id="sidebar-ongoing-count" class="count">{{ sidebar_counts.ongoing_count }}</span>
+          {% endif %}
+        </a>
+
+        <a href="{{ url_path(request, 'browse_tags') }}"
+          class="nav-link {% if active_nav|default('') == 'tags' %}active{% endif %}"
+          {% if active_nav|default('') == 'tags' %}aria-current="page"{% endif %}>
+          <i data-lucide="tags" aria-hidden="true"></i>
+          <span>Tags</span>
+          {% if sidebar_counts is defined %}
+          <span id="sidebar-tags-count" class="count">{{ sidebar_counts.tags_count }}</span>
+          {% endif %}
+        </a>
       </nav>
-      {% endif %}
     </div>
-  </header>
-  <main class="site-main layout-container mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
-    {% block content %}{% endblock %}
-  </main>
-  {% block scripts %}{% endblock %}
+
+    <div class="sidebar-bottom">
+      <button type="button" id="scan-library-btn" class="nav-link" title="Scan library" aria-label="Scan library">
+        <i data-lucide="refresh-cw" aria-hidden="true"></i>
+        <span>Scan library</span>
+      </button>
+      <button type="button" id="display-settings-toggle" class="nav-link"
+        aria-expanded="false" aria-controls="display-settings-panel">
+        <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+        <span>Preferences</span>
+      </button>
+      {% if reader_auth_enabled %}
+      <form action="{{ url_path(request, 'reader_logout') }}" method="post">
+        <button type="submit" class="nav-link">
+          <i data-lucide="log-out" aria-hidden="true"></i>
+          <span>Logout</span>
+        </button>
+      </form>
+      {% endif %}
+      <div class="sidebar-version" title="Issued v{{ app_version }}">Issued v{{ app_version }}</div>
+    </div>
+    <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
+      aria-label="Resize sidebar" aria-valuemin="220" aria-valuemax="480" aria-valuenow="272"
+      tabindex="0" title="Drag to resize sidebar (double-click to reset)"></div>
+  </aside>
+
+  <div class="main-shell" id="main-shell">
+    <header class="site-header topbar">
+      <button type="button" id="mobile-menu-btn" class="icon-btn mobile-menu" aria-label="Open navigation" title="Open navigation">
+        <i data-lucide="menu" aria-hidden="true"></i>
+      </button>
+
+      <form action="{{ url_path(request, 'browse_search') }}" method="get" role="search" class="search">
+        <i data-lucide="search" aria-hidden="true"></i>
+        <input type="search" id="global-search-input" name="q" value="{{ request.query_params.get('q', '') }}"
+          placeholder="Search titles, series, creators, tags…" aria-label="Search" inputmode="search" autocomplete="off">
+        <kbd>⌘ K</kbd>
+      </form>
+
+      <button type="button" id="theme-toggle" title="Switch to dark mode" aria-label="Switch to dark mode"
+        aria-pressed="false" class="icon-btn">
+        <i data-lucide="moon" class="theme-moon" aria-hidden="true"></i>
+        <i data-lucide="sun" class="theme-sun" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <main id="main" tabindex="-1" class="site-main layout-container">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% block display_drawer %}
+  {% with is_sortable=false %}
+    {% include 'partials/display-settings.html' %}
+  {% endwith %}
+  {% endblock %}
+
+  <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
   <script src="{{ url_path(request, 'reader_static', path='/js/layout.js') }}"></script>
   <script src="{{ url_path(request, 'reader_static', path='/js/theme.js') }}"></script>
-  <script>lucide.createIcons();</script>
+  {% block scripts %}{% endblock %}
+  <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 
 </html>

@@ -1,129 +1,135 @@
 {% extends "base.html" %}
+{% set is_sortable = (comics or grouped_comics) and sortable|default(true) and not is_search %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block display_drawer %}
+{% include 'partials/display-settings.html' %}
+{% endblock %}
 
 {% block content %}
-<div class="browser fade-in">
-  <div class="mb-4 flex items-center justify-between gap-3 sm:mb-6">
-    <h1
-      class="bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">
-      {{ title }}</h1>
+<div class="browser">
+  {% if breadcrumbs %}
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_path(request, 'browse_root') }}">Library</a>
+    {% for crumb in breadcrumbs %}
+    <i data-lucide="chevron-right" aria-hidden="true"></i>
+    {% if loop.last or not crumb.id %}
+    <span>{{ crumb.name }}</span>
+    {% else %}
+    <a href="{{ url_path(request, 'browse_folder', folder_id=crumb.id) }}">{{ crumb.name }}</a>
+    {% endif %}
+    {% endfor %}
+  </nav>
+  {% elif active_tag is defined and active_tag %}
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_path(request, 'browse_tags') }}">Tags</a>
+    <i data-lucide="chevron-right" aria-hidden="true"></i>
+    <span>{{ active_tag }}</span>
+  </nav>
+  {% endif %}
 
-    <div class="relative shrink-0">
-      <button id="display-settings-toggle" type="button"
-        class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500"
-        aria-expanded="false" aria-controls="display-settings-panel">
-        <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>
-        <span class="hidden sm:inline">Display</span>
-      </button>
-
-      <div id="display-settings-panel"
-        class="absolute right-0 top-12 z-50 hidden w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
-        <div>
-          <p class="mb-2 text-sm font-medium text-gray-900">Page width</p>
-          <div class="grid grid-cols-2 gap-2" role="group" aria-label="Page width">
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-layout-width="fixed" aria-pressed="true">Fixed</button>
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-layout-width="full" aria-pressed="false">Full width</button>
-          </div>
-        </div>
-
-        {% if (comics or grouped_comics) and sortable|default(true) and not is_search %}
-        <div class="mt-4 border-t border-gray-200 pt-4">
-          <p class="mb-2 text-sm font-medium text-gray-900">Sort by</p>
-          <div class="grid grid-cols-2 gap-2" role="group" aria-label="Sort order">
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-sort-order="az" aria-pressed="true">A → Z</button>
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-sort-order="za" aria-pressed="false">Z → A</button>
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-sort-order="newest" aria-pressed="false">Newest</button>
-            <button type="button"
-              class="display-option rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              data-sort-order="oldest" aria-pressed="false">Oldest</button>
-          </div>
-        </div>
+  {% if folder_id is defined and folder_id and is_leaf and comics and series_summary %}
+  <div class="series-summary">
+    <img src="{{ url_path(request, 'get_thumbnail', comic_uuid=series_summary.cover_uuid) }}"
+      alt="{{ page_title or title }} cover" loading="lazy">
+    <div>
+      <h1>{{ page_title or title }}</h1>
+      <p>
+        {% if series_summary.year %}{{ series_summary.year }} · {% endif %}
+        {{ series_summary.issue_count }} {{ 'issue' if series_summary.issue_count == 1 else 'issues' }} ·
+        {{ series_summary.completed_count }} completed
+      </p>
+      <div class="actions">
+        {% if series_continue and series_continue.status == 'ready' %}
+        <a href="{{ series_continue.target_url }}" class="btn primary"
+          title="{% if series_continue.resume %}Resume {{ series_continue.target.filename }}{% else %}Start {{ series_continue.target.filename }}{% endif %}">
+          <i data-lucide="play" aria-hidden="true"></i>
+          Continue series
+        </a>
+        {% elif series_continue and series_continue.status == 'all_read' %}
+        <span class="badge success" aria-label="All comics in this series are completed">
+          <i data-lucide="circle-check" aria-hidden="true"></i>
+          All read
+        </span>
         {% endif %}
-
-        <div class="mt-4 border-t border-gray-200 pt-4">
-          <p class="mb-2 text-sm font-medium text-gray-900">Cover size</p>
-          <div class="flex items-center justify-between gap-3">
-            <button id="thumbnail-size-decrease" type="button"
-              class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Use smaller covers"><i data-lucide="minus" class="h-4 w-4"></i></button>
-            <span id="thumbnail-size-label"
-              class="min-w-20 text-center text-sm font-medium text-gray-700">Medium</span>
-            <button id="thumbnail-size-increase" type="button"
-              class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Use larger covers"><i data-lucide="plus" class="h-4 w-4"></i></button>
-          </div>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between gap-4 border-t border-gray-200 pt-4">
-          <div>
-            <p class="text-sm font-medium text-gray-900">Borderless collage</p>
-            <p class="mt-0.5 text-xs leading-snug text-gray-500">Show a seamless wall of cover art.</p>
-          </div>
-          <button id="borderless-collage-toggle" type="button" role="switch" aria-checked="false"
-            class="display-switch relative h-7 w-12 shrink-0 rounded-full bg-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
-            aria-label="Toggle borderless collage">
-            <span class="display-switch-thumb absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform"></span>
-          </button>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between gap-4 border-t border-gray-200 pt-4">
-          <div>
-            <p class="text-sm font-medium text-gray-900">Hide file extension</p>
-            <p class="mt-0.5 text-xs leading-snug text-gray-500">Hide the extension on titles.</p>
-          </div>
-          <button id="hide-file-types-toggle" type="button" role="switch" aria-checked="false"
-            class="display-switch relative h-7 w-12 shrink-0 rounded-full bg-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
-            aria-label="Toggle hide file types">
-            <span class="display-switch-thumb absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform"></span>
-          </button>
-        </div>
+        <button type="button"
+          class="btn folder-ongoing-toggle {% if is_ongoing %}active{% endif %}"
+          data-folder-id="{{ folder_id }}"
+          data-ongoing="{{ 'true' if is_ongoing else 'false' }}"
+          aria-pressed="{{ 'true' if is_ongoing else 'false' }}"
+          title="{% if is_ongoing %}Remove from Ongoing list{% else %}Show on Ongoing page{% endif %}">
+          <i data-lucide="bookmark" aria-hidden="true"></i>
+          <span>{% if is_ongoing %}Following{% else %}Follow series{% endif %}</span>
+        </button>
+        <button type="button" id="series-actions-btn" class="icon-btn"
+          aria-label="Series actions" title="Series actions">
+          <i data-lucide="ellipsis" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+    <div class="actions series-controls">
+      <div class="segmented" role="group" aria-label="Comic view">
+        <button type="button" id="view-grid-btn" aria-pressed="true" title="Grid view">
+          <i data-lucide="grid-2x2" aria-hidden="true"></i>
+          Grid
+        </button>
+        <button type="button" id="view-table-btn" aria-pressed="false" title="Table view">
+          <i data-lucide="list" aria-hidden="true"></i>
+          Table
+        </button>
       </div>
     </div>
   </div>
 
-  {% if folder_id is defined and folder_id and is_leaf %}
-  <div class="mb-4 flex flex-wrap items-center gap-2">
-    {% if series_continue and series_continue.status == 'ready' %}
-    <a href="{{ series_continue.target_url }}"
-      class="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 active:scale-[0.98] touch-manipulation"
-      title="{% if series_continue.resume %}Resume {{ series_continue.target.filename }}{% else %}Start {{ series_continue.target.filename }}{% endif %}">
-      <i data-lucide="play" class="h-4 w-4"></i>
-      Continue series
-    </a>
-    {% elif series_continue and series_continue.status == 'all_read' %}
-    <span
-      class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700"
-      aria-label="All comics in this series are completed">
-      <i data-lucide="circle-check" class="h-4 w-4"></i>
-      All read
-    </span>
+  <dialog id="series-actions-dialog" class="modal" aria-labelledby="series-actions-title">
+    <div class="panel-head">
+      <h2 id="series-actions-title">Series actions</h2>
+      <button type="button" id="series-actions-close" class="icon-btn" aria-label="Close">
+        <i data-lucide="x" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="panel-body">
+      <div class="menu-list">
+        <button type="button" class="complete-all-btn"
+          data-complete-all-url="{{ url_path(request, 'api_folder_complete_all', folder_id=folder_id) }}">
+          <i data-lucide="circle-check" aria-hidden="true"></i>
+          Mark all as completed
+        </button>
+        <a href="{{ url_path(request, 'browse_ongoings') }}">
+          <i data-lucide="bookmark" aria-hidden="true"></i>
+          Open Ongoing list
+        </a>
+      </div>
+    </div>
+  </dialog>
+  {% else %}
+  <div class="heading-row">
+    <div class="heading-copy">
+      <h1>{{ page_title or title }}</h1>
+      {% if is_search and search_query is defined %}
+      <span class="heading-count">Results for “{{ search_query }}”</span>
+      {% elif folders and not comics %}
+      <span class="heading-count">{{ folders|length }} {{ 'folder' if folders|length == 1 else 'folders' }}</span>
+      {% elif comics %}
+      <span class="heading-count">{{ comics|length }} {{ 'issue' if comics|length == 1 else 'issues' }}</span>
+      {% endif %}
+    </div>
+    {% if comics or grouped_comics %}
+    <div class="actions">
+      <div class="segmented" role="group" aria-label="Comic view">
+        <button type="button" id="view-grid-btn" aria-pressed="true" title="Grid view">
+          <i data-lucide="grid-2x2" aria-hidden="true"></i>
+          Grid
+        </button>
+        <button type="button" id="view-table-btn" aria-pressed="false" title="Table view">
+          <i data-lucide="list" aria-hidden="true"></i>
+          Table
+        </button>
+      </div>
+    </div>
     {% endif %}
-    <button type="button"
-      class="folder-ongoing-toggle inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold shadow-sm transition active:scale-[0.98] touch-manipulation {% if is_ongoing %}border-violet-600 bg-violet-600 text-white{% else %}border-violet-200 bg-white text-violet-700 hover:bg-violet-50{% endif %}"
-      data-folder-id="{{ folder_id }}" data-ongoing="{{ 'true' if is_ongoing else 'false' }}"
-      title="{% if is_ongoing %}Remove from Ongoing list{% else %}Show on Ongoing page{% endif %}">
-      <i data-lucide="bookmark" class="h-4 w-4"></i>
-      Ongoing
-    </button>
-    <span class="text-xs text-gray-500">Track this series on the <a href="{{ url_path(request, 'browse_ongoings') }}"
-        class="font-medium text-violet-600 hover:text-violet-800">Ongoing</a> page.</span>
   </div>
   {% endif %}
-
-  {% include 'partials/continue-reading.html' %}
-
-  {% include 'partials/last-added.html' %}
 
   {% include 'partials/folder-grid.html' %}
 
@@ -132,18 +138,35 @@
   {% endif %}
 
   {% if not folders and not comics and not grouped_comics %}
-  <div class="flex flex-col items-center justify-center py-16 text-center">
-    <i data-lucide="file-x" class="mb-4 h-16 w-16 text-gray-300"></i>
-    <p class="text-lg font-medium text-gray-500">{% if is_search %}No results found{% else %}No comics or folders here{%
-      endif %}</p>
+  <div class="empty">
+    <i data-lucide="{% if is_search %}search{% elif is_continue|default(false) %}book-open{% else %}folder{% endif %}" aria-hidden="true"></i>
+    <h2>
+      {% if is_search %}
+      No results found
+      {% elif is_continue|default(false) %}
+      Nothing in progress
+      {% else %}
+      No comics or folders here
+      {% endif %}
+    </h2>
+    <p>
+      {% if is_search %}
+      Try a different search or browse your library folders.
+      {% elif is_continue|default(false) %}
+      Start reading any comic in your library and your progress will appear here.
+      {% else %}
+      This folder does not contain any supported comics yet.
+      {% endif %}
+    </p>
+    <a href="{{ url_path(request, 'browse_root') }}" class="btn">Back to library</a>
   </div>
   {% endif %}
 </div>
 
 {% include 'partials/info-panel.html' %}
 {% endblock %}
+
 {% block scripts %}
 <script src="{{ url_path(request, 'reader_static', path='/js/folder-preview.js') }}"></script>
-{% include 'partials/tag-editor.html' %}
 <script src="{{ url_path(request, 'reader_static', path='/js/browser.js') }}"></script>
 {% endblock %}

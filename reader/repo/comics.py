@@ -4,10 +4,10 @@ from __future__ import annotations
 
 
 _COMICS_WITH_META = """
-    SELECT c.uuid, c.filename, c.page_count, c.last_scanned_at,
+    SELECT c.uuid, c.filename, c.format, c.page_count, c.last_scanned_at,
            (m.is_completed = 1) AS is_completed,
-           m.title, m.publisher, m.year, m.artist, m.writer, m.penciller,
-           m.score, m.last_read_at,
+           m.title, m.series, m.issue_number, m.publisher, m.year, m.artist,
+           m.writer, m.penciller, m.score, m.current_page, m.last_read_at,
            f.name AS folder_name
     FROM comics c
     LEFT JOIN metadata m ON m.comic_id = c.id
@@ -62,15 +62,16 @@ def get_last_added_comics(conn, limit: int = 24) -> list[dict]:
     return [dict(row) for row in cur.fetchall()]
 
 
-def get_continue_reading_comics(conn, limit: int = 12) -> list[dict]:
-    """Comics in progress (not completed), with current_page and is_completed."""
+def get_continue_reading_comics(conn, limit: int = 100) -> list[dict]:
+    """Comics in progress (not completed), with full metadata for grid/table views."""
     cur = conn.execute(
-        """SELECT c.uuid, c.filename, c.page_count, m.current_page, (m.is_completed = 1) AS is_completed
-           FROM comics c INNER JOIN metadata m ON m.comic_id = c.id
-           WHERE (m.current_page IS NOT NULL AND m.current_page > 0 OR m.last_read_at IS NOT NULL)
-             AND (m.is_completed IS NULL OR m.is_completed = 0)
-           ORDER BY m.last_read_at IS NULL, m.last_read_at DESC
-           LIMIT ?""",
+        _COMICS_WITH_META
+        + """
+        WHERE (m.current_page IS NOT NULL AND m.current_page > 0 OR m.last_read_at IS NOT NULL)
+          AND (m.is_completed IS NULL OR m.is_completed = 0)
+        ORDER BY m.last_read_at IS NULL, m.last_read_at DESC
+        LIMIT ?
+        """,
         (limit,),
     )
     return [dict(row) for row in cur.fetchall()]

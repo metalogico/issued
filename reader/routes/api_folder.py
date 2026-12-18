@@ -62,7 +62,9 @@ def api_folder_complete_all(folder_id: int, request: Request):
             {
                 "comics": comics,
                 "grouped_comics": [],
+                "folders": [],
                 "is_search": False,
+                "is_continue": False,
                 "folder_id": folder_id,
             },
         )

@@ -25,7 +25,10 @@ def get_progress(conn, comic_uuid: str) -> dict | None:
     return out
 
 
-def update_progress(conn, comic_uuid: str, current_page: int, is_completed: bool | None) -> None:
+def update_progress(
+    conn, comic_uuid: str, current_page: int, is_completed: bool | None,
+    reading_list_item_id: int | None = None,
+) -> None:
     """Set current_page, last_read_at=now, optionally is_completed. Creates metadata row if needed."""
     comic_id = get_comic_id_by_uuid(conn, comic_uuid)
     if not comic_id:
@@ -42,6 +45,15 @@ def update_progress(conn, comic_uuid: str, current_page: int, is_completed: bool
         "UPDATE metadata SET " + ", ".join(updates) + " WHERE comic_id = ?",
         tuple(params),
     )
+    conn.execute("DELETE FROM comic_reading_contexts WHERE comic_id = ?", (comic_id,))
+    if reading_list_item_id is not None:
+        conn.execute(
+            """
+            INSERT INTO comic_reading_contexts (comic_id, item_id)
+            SELECT comic_id, id FROM reading_list_items WHERE id = ? AND comic_id = ?
+            """,
+            (reading_list_item_id, comic_id),
+        )
     conn.commit()
 
 
@@ -57,6 +69,7 @@ def clear_progress(conn, comic_uuid: str) -> None:
         "UPDATE metadata SET current_page = NULL, last_read_at = NULL, is_completed = 0 WHERE comic_id = ?",
         (comic_id,),
     )
+    conn.execute("DELETE FROM comic_reading_contexts WHERE comic_id = ?", (comic_id,))
     conn.commit()
 
 

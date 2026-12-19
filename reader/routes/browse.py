@@ -5,9 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from server.database import db_connection
+from server import reading_lists as list_queries
 from .. import repo
 from .. import services
 from .. import series
+from .. import reading_lists
+from ..navigation import comic_reader_path, series_navigation_context
 from ._common import (
     templates,
     _library_title,
@@ -19,47 +22,17 @@ from ._common import (
 router = APIRouter(tags=["reader"])
 
 
-def _comic_reader_path(
-    request: Request,
-    comic: dict,
-    folder_id: int,
-    *,
-    start_from_beginning: bool = False,
-) -> str:
-    path = request.url_for("reader_view", comic_uuid=comic["uuid"]).path
-    query = f"series={folder_id}"
-    if start_from_beginning or comic.get("is_completed"):
-        query += "&start=1"
-    return f"{path}?{query}"
-
-
 def _series_continue_context(request: Request, conn, folder_id: int) -> dict:
     state = series.get_continue_series(conn, folder_id)
     target = state.get("target")
     if target:
-        state["target_url"] = _comic_reader_path(
+        state["target_url"] = comic_reader_path(
             request,
             target,
             folder_id,
             start_from_beginning=not state["resume"],
         )
     return state
-
-
-def _series_navigation_context(request: Request, conn, comic_uuid: str) -> dict | None:
-    navigation = series.get_series_navigation(conn, comic_uuid)
-    if navigation is None:
-        return None
-    folder_id = navigation["folder_id"]
-    navigation["return_url"] = request.url_for("browse_folder", folder_id=folder_id).path
-    for direction in ("previous", "next"):
-        comic = navigation[direction]
-        if comic:
-            comic["reader_url"] = _comic_reader_path(request, comic, folder_id)
-            comic["thumbnail_url"] = request.url_for(
-                "get_thumbnail", comic_uuid=comic["uuid"]
-            ).path
-    return navigation
 
 
 # --- Browse: root ---
@@ -266,6 +239,38 @@ def browse_ongoings(request: Request):
     )
 
 
+@router.get("/reading-lists")
+def browse_reading_lists(request: Request):
+    with db_connection() as conn:
+        conn.execute("BEGIN")
+        lists = list_queries.get_lists(conn)
+        sidebar_ctx = _sidebar_context(conn, "reading_lists")
+    return templates.TemplateResponse(
+        request, "reading-lists.html",
+        {"title": _library_title(), "reading_lists": lists, **sidebar_ctx},
+    )
+
+
+@router.get("/reading-lists/{list_id:int}")
+def browse_reading_list(request: Request, list_id: int, edit: bool = False):
+    with db_connection() as conn:
+        conn.execute("BEGIN")
+        reading_list = list_queries.get_list(conn, list_id)
+        if reading_list is None:
+            raise HTTPException(404, "Reading list not found.")
+        detail = reading_lists.present_list(request, reading_list)
+        sidebar_ctx = _sidebar_context(conn, "reading_lists")
+    return templates.TemplateResponse(
+        request, "reading-list.html",
+        {
+            "title": _library_title(),
+            "reading_list": detail,
+            "editing": edit,
+            **sidebar_ctx,
+        },
+    )
+
+
 # --- Browse: folder ---
 
 
@@ -326,10 +331,32 @@ def reader_view(
     comic_uuid: str,
     start: bool = False,
     series_id: int | None = Query(default=None, alias="series"),
+    reading_list_item: int | None = None,
+    resume: bool = False,
 ):
     """Reader page: open a comic and flip through pages."""
     comic = services.get_comic_by_uuid(comic_uuid)
     if not comic:
+        if reading_list_item is not None:
+            with db_connection() as conn:
+                reading_list = conn.execute(
+                    """SELECT l.id, l.name FROM reading_lists l
+                       JOIN reading_list_items i ON i.list_id = l.id WHERE i.id = ?""",
+                    (reading_list_item,),
+                ).fetchone()
+                sidebar_ctx = _sidebar_context(conn, "reading_lists")
+            if reading_list:
+                return templates.TemplateResponse(
+                    request, "reader-error.html",
+                    {
+                        "title": f"Comic unavailable — {_library_title()}",
+                        "message": "This comic is no longer available in the library.",
+                        "return_url": request.url_for("browse_reading_list", list_id=reading_list["id"]).path,
+                        "return_label": f"Back to {reading_list['name']}",
+                        **sidebar_ctx,
+                    },
+                    status_code=404,
+                )
         if series_id is not None:
             with db_connection() as conn:
                 folder = repo.get_folder(conn, series_id)
@@ -353,14 +380,23 @@ def reader_view(
 
     page_count = comic["page_count"] or 1
     with db_connection() as conn:
+        conn.execute("BEGIN")
         initial_page = 1 if start else repo.get_initial_page(conn, comic_uuid, page_count)
         folder_id = repo.get_folder_id_for_comic(conn, comic_uuid)
         breadcrumbs = repo.get_breadcrumbs_for_folder(conn, folder_id) if folder_id else []
         metadata = repo.get_metadata(conn, comic_uuid)
         issue_title = (metadata or {}).get("title")
         progress = repo.get_progress(conn, comic_uuid)
-        series_navigation = _series_navigation_context(request, conn, comic_uuid)
-        sidebar_ctx = _sidebar_context(conn, "library", folder_id)
+        if resume and reading_list_item is None:
+            reading_list_item = reading_lists.saved_item_id(conn, comic_uuid)
+        navigation = None
+        if reading_list_item is not None:
+            navigation = reading_lists.navigation_context(request, conn, comic_uuid, reading_list_item)
+        if navigation:
+            sidebar_ctx = _sidebar_context(conn, "reading_lists")
+        else:
+            navigation = series_navigation_context(request, conn, comic_uuid)
+            sidebar_ctx = _sidebar_context(conn, "library", folder_id)
 
     return templates.TemplateResponse(
         request,
@@ -374,7 +410,7 @@ def reader_view(
             "page_count": page_count,
             "initial_page": initial_page,
             "was_completed": bool((progress or {}).get("is_completed")),
-            "series_navigation": series_navigation,
+            "series_navigation": navigation,
             "folder_id": folder_id,
             **sidebar_ctx,
         },

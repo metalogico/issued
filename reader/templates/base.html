@@ -110,6 +110,13 @@
           {% endif %}
         </a>
 
+        <a href="{{ url_path(request, 'browse_reading_lists') }}"
+          class="nav-link {% if active_nav|default('') == 'reading_lists' %}active{% endif %}"
+          {% if active_nav|default('') == 'reading_lists' %}aria-current="page"{% endif %}>
+          <i data-lucide="list-ordered" aria-hidden="true"></i>
+          <span>Reading Lists</span>
+        </a>
+
         <a href="{{ url_path(request, 'browse_tags') }}"
           class="nav-link {% if active_nav|default('') == 'tags' %}active{% endif %}"
           {% if active_nav|default('') == 'tags' %}aria-current="page"{% endif %}>

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
-from sqlalchemy import Text
+from sqlalchemy import ForeignKeyConstraint, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel, Relationship
 
 class FolderBase(SQLModel):
@@ -92,5 +92,57 @@ class Tag(SQLModel, table=True):
 class ComicTag(SQLModel, table=True):
     __tablename__ = "comic_tags"
 
-    comic_id: int = Field(foreign_key="comics.id", primary_key=True)
-    tag_id: int = Field(foreign_key="tags.id", primary_key=True)
+    comic_id: int = Field(foreign_key="comics.id", ondelete="CASCADE", primary_key=True)
+    tag_id: int = Field(foreign_key="tags.id", ondelete="CASCADE", primary_key=True)
+
+
+class ReadingList(SQLModel, table=True):
+    __tablename__ = "reading_lists"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    revision: int = 0
+
+
+class ReadingListChapter(SQLModel, table=True):
+    __tablename__ = "reading_list_chapters"
+    __table_args__ = (
+        UniqueConstraint("list_id", "id"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    list_id: int = Field(foreign_key="reading_lists.id", ondelete="CASCADE", index=True)
+    name: str
+    position: int
+
+
+class ReadingListItem(SQLModel, table=True):
+    __tablename__ = "reading_list_items"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["list_id", "chapter_id"],
+            ["reading_list_chapters.list_id", "reading_list_chapters.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("list_id", "position"),
+        UniqueConstraint("list_id", "comic_id"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    list_id: int = Field(foreign_key="reading_lists.id", ondelete="CASCADE")
+    chapter_id: int
+    position: int
+    comic_id: Optional[int] = Field(
+        default=None, foreign_key="comics.id", ondelete="SET NULL", index=True
+    )
+    saved_title: str
+
+
+class ComicReadingContext(SQLModel, table=True):
+    __tablename__ = "comic_reading_contexts"
+
+    comic_id: int = Field(foreign_key="comics.id", ondelete="CASCADE", primary_key=True)
+    item_id: int = Field(foreign_key="reading_list_items.id", ondelete="CASCADE", index=True)

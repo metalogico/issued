@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Generator, Iterator
 
 from sqlmodel import SQLModel, create_engine, Session
+from sqlalchemy import event
 
 from .config import DATA_DIR
 
@@ -17,6 +18,13 @@ SQLITE_URL = f"sqlite:///{DB_PATH}"
 
 # check_same_thread=False is needed for SQLite if using across threads (FastAPI)
 engine = create_engine(SQLITE_URL, connect_args={"check_same_thread": False})
+
+
+def _enable_foreign_keys(dbapi_connection, connection_record) -> None:
+    dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+
+event.listen(engine, "connect", _enable_foreign_keys)
 
 
 def get_session() -> Generator[Session, None, None]:
@@ -30,6 +38,9 @@ def init_db() -> None:
     # Import models to ensure they are registered with SQLModel.metadata
     from . import models  # noqa: F401
 
+    # Also configure engines supplied by callers, such as a separate test DB.
+    if not event.contains(engine, "connect", _enable_foreign_keys):
+        event.listen(engine, "connect", _enable_foreign_keys)
     # Enable WAL mode for better concurrency
     with engine.connect() as conn:
         conn.exec_driver_sql("PRAGMA journal_mode=WAL;")

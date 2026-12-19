@@ -280,7 +280,7 @@ def reset(
 ) -> None:
     """Reset database and regenerate thumbnails."""
     if not confirm:
-        typer.echo("[ERROR] This will delete your database and thumbnails. Use --confirm.")
+        typer.echo("[ERROR] This will delete your database (including reading lists and progress) and thumbnails. Use --confirm.")
         raise typer.Exit(code=1)
 
     config = _ensure_config()

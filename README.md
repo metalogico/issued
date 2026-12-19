@@ -292,6 +292,23 @@ The reader's scripts and styles are served with `Cache-Control: no-cache`: the b
 - When you are inside a series folder, use **Mark all as completed** if you want to mark the whole series as done.
 - In a series folder, use **Continue series** to resume the most recently opened unfinished issue or start the first unread one. The reader also links to the previous and next issue and offers the next cover when you reach the end.
 
+### Reading lists
+
+Use **Reading Lists** in the sidebar to create a custom reading order for comics across your library.
+
+1. Create a reading list. Issued adds a first chapter automatically.
+2. In the editor, search your library and drag comics into the desired positions, or use the add buttons.
+3. Rearrange comics by dragging or using the move buttons. Add, rename, and assign chapters as needed.
+4. Choose **Done** to browse the list and read its comics.
+
+Each comic can appear once per list and can belong to multiple lists. Positions are numbered across the entire list, even when chapters alternate. Reading follows the chosen order, returning to the list at each chapter boundary. Reading progress is shared with the library, and **Continue Reading** remembers the last reading context.
+
+If a comic disappears from the library, its place remains in the list. You can relink it to an available comic in the editor. The web reader skips missing comics within a chapter.
+
+Reading lists and chapters are also available from the root OPDS catalog. Their comic titles include the list position so clients that sort by title can preserve the intended order. Missing entries are omitted, keeping the remaining positions intact.
+
+Reading lists are stored in `library.db`. Back up this database before a full reset, which deletes lists and reading progress along with the catalog.
+
 ### Ongoing series
 
 If you follow series that are still coming out, Issued can keep them together for you.

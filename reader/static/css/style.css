@@ -161,13 +161,43 @@ html.sidebar-resizing * {
   user-select: none !important;
 }
 
-.tree { padding: 4px 0 4px 10px; }
+.tree {
+  --tree-row-padding: 6px;
+  padding: 4px 0 4px 13px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
 html[data-folder-tree="false"] .tree { display: none; }
-.tree details { color: var(--muted); font-size: 12px; }
-.tree summary { cursor: pointer; padding: 6px 0; }
-.tree summary a { display: inline; margin: 0; padding: 2px 4px; border: 0; font-size: 12px; overflow-wrap: anywhere; border-radius: 4px; }
-.tree-children { margin-left: 8px; border-left: 1px solid var(--line); padding-left: 4px; }
-.tree a { display: block; padding: 6px 10px; margin-left: 0; border-radius: 4px; font-size: 11px; overflow-wrap: anywhere; }
+.tree summary {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 7px;
+  align-items: start;
+  cursor: pointer;
+  list-style: none;
+}
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::before {
+  content: "";
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  justify-self: center;
+  margin-top: calc(var(--tree-row-padding) + 5.5px);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.tree details[open] > summary::before { transform: rotate(45deg); }
+.tree-children { margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }
+.tree a {
+  display: block;
+  padding: var(--tree-row-padding) 4px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.tree > a, .tree-children > a { margin-left: 25px; }
 .tree a:hover { color: var(--accent); }
 .tree a[aria-current="page"] { color: var(--accent); background: var(--soft); font-weight: 600; }
 
@@ -915,6 +945,8 @@ dialog .panel-foot {
 #reader-page-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 .reader-secondary-actions { display: flex; align-items: center; gap: 8px; }
+.reader-list-links .btn { color: #eee9f7; border-color: #34303d; background: #272230; }
+.reader-list-links .btn:hover { color: #fff; background: #35283e; }
 .reader-tags-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .reader-tag-entry { display: flex; align-items: center; gap: 4px; }
 .reader-tag-entry input {
@@ -1185,9 +1217,7 @@ dialog .panel-foot {
   .btn { min-height: 44px; }
   .segmented button { min-height: 44px; }
   .nav-link { min-height: 44px; }
-  .tree summary { min-height: 44px; }
-  .tree summary a { display: inline-flex; align-items: center; min-height: 44px; }
-  .tree a { min-height: 44px; display: flex; align-items: center; }
+  .tree { --tree-row-padding: 13px; }
   .breadcrumbs a, .text-link { min-height: 44px; display: inline-flex; align-items: center; }
   .folder-label { min-height: 62px; }
 

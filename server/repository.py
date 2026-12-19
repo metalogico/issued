@@ -9,9 +9,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
 
+from sqlalchemy import delete
 from sqlmodel import Session, select, col, func
 
-from .models import Folder, Comic, ComicMetadata
+from .models import Folder, Comic, ComicMetadata, ComicTag, ReadingListItem
 from .config import IssuedConfig
 from .path_utils import to_relative, to_absolute
 from .comicinfo import ComicMetadataUpdate
@@ -163,7 +164,7 @@ class Repository:
         uuids = [c.uuid for c in comics]
 
         for comic in comics:
-            self.session.delete(comic)
+            self._delete_comic(comic)
 
         self.session.flush()
         return uuids
@@ -176,10 +177,22 @@ class Repository:
         uuids = [c.uuid for c in comics]
 
         for comic in comics:
-            self.session.delete(comic)
+            self._delete_comic(comic)
 
         self.session.flush()
         return uuids
+
+    def _delete_comic(self, comic: Comic) -> None:
+        # Older databases may have comic_tags without ON DELETE CASCADE.
+        self.session.execute(delete(ComicTag).where(ComicTag.comic_id == comic.id))
+        title = self.session.exec(
+            select(ComicMetadata.title).where(ComicMetadata.comic_id == comic.id)
+        ).first() or comic.filename
+        for item in self.session.exec(
+            select(ReadingListItem).where(ReadingListItem.comic_id == comic.id)
+        ):
+            item.saved_title = title
+        self.session.delete(comic)
 
     def delete_folder_by_path(self, path: Path) -> None:
         """Delete folder and all children by absolute path."""

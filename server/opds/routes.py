@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 
 from ..config import get_config
 from ..database import db_connection
+from .. import reading_lists
 from ..logging_config import get_logger
 from .feeds import (
     PSE_NAMESPACE,
@@ -146,6 +147,11 @@ def opds_root(request: Request) -> Response:
             thumbnail_uuid=recent_preview,
         )
     )
+    entries.append(
+        _navigation_entry_xml(
+            "urn:reading-lists", "Reading Lists", "/opds/reading-lists", updated, base_url
+        )
+    )
 
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -158,6 +164,106 @@ def opds_root(request: Request) -> Response:
         "</feed>"
     )
     return _xml_response(xml)
+
+
+def _reading_list_feed(request: Request, path: str, entry_id: str, title: str, entries: list[str], updated: str) -> Response:
+    base_url = str(request.base_url)
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:pse="{PSE_NAMESPACE}">\n'
+        f"  <id>{_escape_xml(entry_id)}</id>\n"
+        f"  <title>{_escape_xml(title)}</title>\n"
+        f"  <updated>{updated}</updated>\n"
+        f"{_catalog_links_xml(base_url, _absolute_href(base_url, path))}\n"
+        f"{''.join(entries)}\n"
+        "</feed>"
+    )
+    return _xml_response(xml)
+
+
+@router.get("/opds/reading-lists")
+def opds_reading_lists(request: Request) -> Response:
+    with db_connection() as conn:
+        conn.execute("BEGIN")
+        lists = reading_lists.get_lists(conn)
+    updated = _now_iso()
+    base_url = str(request.base_url)
+    entries = [
+        _navigation_entry_xml(
+            f"urn:reading-list:{row['id']}", row["name"],
+            f"/opds/reading-lists/{row['id']}", updated, base_url,
+            thumbnail_uuid=row["covers"][0] if row["covers"] else None,
+        )
+        for row in lists
+    ]
+    return _reading_list_feed(
+        request, "/opds/reading-lists", "urn:reading-lists", "Reading Lists", entries, updated
+    )
+
+
+def _get_reading_list(list_id: int) -> dict:
+    with db_connection() as conn:
+        conn.execute("BEGIN")
+        reading_list = reading_lists.get_list(conn, list_id)
+    if reading_list is None:
+        raise HTTPException(404, "Reading list not found")
+    return reading_list
+
+
+def _section_title(section: dict, fallback_position: int) -> str:
+    items = section["items"]
+    position = items[0]["position"] if items else fallback_position
+    return f"{reading_lists.format_position(position)} - {section['name']}"
+
+
+@router.get("/opds/reading-lists/{list_id:int}")
+def opds_reading_list(request: Request, list_id: int) -> Response:
+    reading_list = _get_reading_list(list_id)
+    updated = _now_iso()
+    base_url = str(request.base_url)
+    path = f"/opds/reading-lists/{list_id}"
+    entries = []
+    empty_position = len(reading_list["items"]) + 1
+    for section in reading_lists.chapter_sections(reading_list):
+        section_id = section["section_id"]
+        items = section["items"]
+        entries.append(_navigation_entry_xml(
+            f"urn:reading-list:{list_id}:{section_id}", _section_title(section, empty_position),
+            f"{path}/section/{section_id}", updated, base_url,
+            thumbnail_uuid=next((item["uuid"] for item in items if item["uuid"]), None),
+        ))
+        if not items:
+            empty_position += 1
+    return _reading_list_feed(
+        request, path, f"urn:reading-list:{list_id}", reading_list["name"], entries, updated
+    )
+
+
+@router.get("/opds/reading-lists/{list_id:int}/section/{section_id}")
+def opds_reading_list_section(request: Request, list_id: int, section_id: str) -> Response:
+    reading_list = _get_reading_list(list_id)
+    section = next(
+        (section for section in reading_lists.chapter_sections(reading_list)
+         if section["section_id"] == section_id),
+        None,
+    )
+    if section is None:
+        raise HTTPException(404, "Reading list chapter not found")
+    updated = _now_iso()
+    base_url = str(request.base_url)
+    entries = [
+        _comic_entry_xml(
+            item["uuid"], f"{reading_lists.format_position(item['position'])} - {item['title']}",
+            item["last_scanned_at"] or updated, _comic_media_type(item["format"]), base_url,
+            page_count=item["page_count"], entry_id=f"urn:reading-list-item:{item['id']}",
+        )
+        for item in section["items"] if item["uuid"]
+    ]
+    path = f"/opds/reading-lists/{list_id}/section/{section_id}"
+    return _reading_list_feed(
+        request, path, f"urn:reading-list:{list_id}:{section_id}",
+        section["name"], entries, updated,
+    )
 
 
 @router.get("/opds/folder/{folder_id}")

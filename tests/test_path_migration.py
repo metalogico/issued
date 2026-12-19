@@ -48,10 +48,10 @@ def test_legacy_database_is_stamped_below_the_data_migrations(db_file):
 
     migrations.stamp_if_needed()
 
-    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0005")
+    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0006")
 
     migrations.run_migrations(backup=False)
-    assert migrations.get_status() == ("0005", "0005")
+    assert migrations.get_status() == ("0006", "0006")
 
 
 def test_collects_migration_preserves_existing_metadata(db_file):
@@ -73,7 +73,22 @@ def test_collects_migration_preserves_existing_metadata(db_file):
         assert conn.execute(
             "SELECT title, issue_number, collects FROM metadata WHERE comic_id = 1"
         ).fetchone() == ("Volume 1", 1, None)
-    assert migrations.get_status() == ("0005", "0005")
+    assert migrations.get_status() == ("0006", "0006")
+
+
+def test_migration_backup_includes_committed_wal_changes(db_file):
+    init_db()
+    conn = sqlite3.connect(db_file)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA wal_autocheckpoint=0")
+        conn.execute("INSERT INTO reading_lists (name, revision) VALUES ('Saved list', 0)")
+        conn.commit()
+        migrations._backup_db()
+        with sqlite3.connect(db_file.with_suffix(".db.bak")) as backup:
+            assert backup.execute("SELECT name FROM reading_lists").fetchone() == ("Saved list",)
+    finally:
+        conn.close()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="backslash separators only exist in Windows databases")

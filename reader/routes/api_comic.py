@@ -11,7 +11,8 @@ from server.database import db_connection
 from server.path_utils import to_absolute
 from .. import repo
 from .. import services
-from .. import series
+from .. import reading_lists
+from ..navigation import series_navigation_context
 from ..gaps import parse_collects
 
 router = APIRouter(tags=["reader"])
@@ -59,6 +60,7 @@ class MetadataUpdate(BaseModel):
 class ProgressUpdate(BaseModel):
     current_page: int
     is_completed: bool | None = None
+    reading_list_item_id: int | None = None
 
 
 # --- Comic info and page ---
@@ -74,28 +76,21 @@ def api_comic_info(comic_uuid: str):
 
 
 @router.get("/api/comic/{comic_uuid}/navigation")
-def api_comic_navigation(request: Request, comic_uuid: str, context: str = "series"):
+def api_comic_navigation(
+    request: Request, comic_uuid: str, context: str = "series",
+    reading_list_item: int | None = None,
+):
     """Return reader navigation independently from progress persistence."""
-    if context != "series":
-        raise HTTPException(status_code=400, detail="Unsupported reading context")
     with db_connection() as conn:
-        navigation = series.get_series_navigation(conn, comic_uuid)
+        conn.execute("BEGIN")
+        if context == "reading_list" and reading_list_item is not None:
+            navigation = reading_lists.navigation_context(request, conn, comic_uuid, reading_list_item)
+        elif context == "series":
+            navigation = series_navigation_context(request, conn, comic_uuid)
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported or incomplete reading context")
     if navigation is None:
-        raise HTTPException(status_code=404, detail="Comic not found in a series")
-
-    folder_id = navigation["folder_id"]
-    navigation["return_url"] = request.url_for("browse_folder", folder_id=folder_id).path
-    for direction in ("previous", "next"):
-        comic = navigation[direction]
-        if comic:
-            path = request.url_for("reader_view", comic_uuid=comic["uuid"]).path
-            query = f"series={folder_id}"
-            if comic["is_completed"]:
-                query += "&start=1"
-            comic["reader_url"] = f"{path}?{query}"
-            comic["thumbnail_url"] = request.url_for(
-                "get_thumbnail", comic_uuid=comic["uuid"]
-            ).path
+        raise HTTPException(status_code=404, detail="Comic not found in this reading context")
     return navigation
 
 
@@ -224,7 +219,9 @@ def api_comic_progress_patch(comic_uuid: str, body: ProgressUpdate):
     with db_connection() as conn:
         if repo.get_comic_id_by_uuid(conn, comic_uuid) is None:
             raise HTTPException(status_code=404, detail="Comic not found")
-        repo.update_progress(conn, comic_uuid, body.current_page, body.is_completed)
+        repo.update_progress(
+            conn, comic_uuid, body.current_page, body.is_completed, body.reading_list_item_id
+        )
         return {"ok": True}
 
 

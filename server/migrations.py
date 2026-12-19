@@ -6,8 +6,8 @@ Everything else (CLI, serve) goes through the functions below.
 
 from __future__ import annotations
 
-import shutil
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from alembic import command as alembic_command
@@ -130,9 +130,13 @@ def ensure_tags_tables() -> bool:
 
 
 def _backup_db() -> None:
-    """Copy library.db → library.db.bak (overwrite previous backup)."""
+    """Create a consistent SQLite backup, including committed WAL changes."""
     if DB_PATH.exists():
-        shutil.copy2(DB_PATH, DB_PATH.with_suffix(".db.bak"))
+        backup_path = DB_PATH.with_suffix(".db.bak")
+        temporary_path = backup_path.with_suffix(".bak.tmp")
+        with closing(sqlite3.connect(DB_PATH)) as source, closing(sqlite3.connect(temporary_path)) as target:
+            source.backup(target)
+        temporary_path.replace(backup_path)
 
 
 def _alembic_version_exists() -> bool:

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ reading_list.name }} — {{ title }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_path(request, 'reader_static', path='/css/reading-lists.css') }}">
+{% endblock %}
+
+{% block content %}
+<div id="reading-list" data-api="{{ url_path(request, 'api_reading_list', list_id=reading_list.id) }}"
+  data-search-url="{{ url_path(request, 'api_reading_list_search') }}"
+  data-index-url="{{ url_path(request, 'browse_reading_lists') }}"
+  data-editing="{{ 'true' if editing else 'false' }}">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_path(request, 'browse_reading_lists') }}">Reading Lists</a>
+    <i data-lucide="chevron-right" aria-hidden="true"></i>
+    <span id="reading-list-breadcrumb">{{ reading_list.name }}</span>
+  </nav>
+  <div class="heading-row">
+    <div class="heading-copy">
+      <h1 id="reading-list-title">{{ reading_list.name }}</h1>
+      <span id="reading-list-count" class="heading-count"></span>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" id="reading-list-settings" hidden>
+        <i data-lucide="settings" aria-hidden="true"></i> List settings
+      </button>
+      <button class="btn primary" type="button" id="reading-list-edit">Edit</button>
+    </div>
+  </div>
+  <div id="reading-list-alert" class="reading-list-alert" hidden>
+    <p role="alert" id="reading-list-error"></p>
+    <button type="button" class="btn" id="reading-list-reload">Reload list</button>
+  </div>
+  <div class="reading-list-layout" id="reading-list-layout">
+    <div>
+      <div id="reading-list-chapter-actions" class="reading-list-chapter-actions" hidden>
+        <label for="reading-list-chapter-select">Chapter</label>
+        <select id="reading-list-chapter-select"></select>
+        <button type="button" class="btn" id="reading-list-rename-chapter">Rename</button>
+        <button type="button" class="btn" id="reading-list-delete-chapter">Delete</button>
+        <button type="button" class="btn" id="reading-list-add-chapter">+ Chapter</button>
+      </div>
+      <div id="reading-list-sections"></div>
+    </div>
+    <aside id="reading-list-library" class="reading-list-library" aria-label="Add comics from library" hidden>
+      <h2>{{ library_title }}</h2>
+      <div class="reading-list-destination">
+        <label for="reading-list-destination">Add to</label>
+        <select id="reading-list-destination"></select>
+      </div>
+      <div id="reading-list-relink" class="reading-list-relink" hidden>
+        <span id="reading-list-relink-title"></span>
+        <button class="btn" type="button" id="reading-list-cancel-relink">Cancel</button>
+      </div>
+      <label class="sr-only" for="reading-list-search">Search library</label>
+      <input id="reading-list-search" type="search" placeholder="Search series, title or tag"
+        maxlength="200" autocomplete="off">
+      <div id="reading-list-search-results" aria-live="polite"></div>
+    </aside>
+  </div>
+  <div class="sr-only" role="status" id="reading-list-status"></div>
+
+  <dialog id="reading-list-dialog" class="modal" aria-labelledby="reading-list-dialog-title">
+    <form id="reading-list-dialog-form" class="reading-list-dialog-form">
+      <h2 id="reading-list-dialog-title"></h2>
+      <p id="reading-list-dialog-message" hidden></p>
+      <label for="reading-list-dialog-name" id="reading-list-dialog-name-label">Name</label>
+      <input id="reading-list-dialog-name" maxlength="200" autocomplete="off">
+      <label for="reading-list-dialog-destination" id="reading-list-dialog-destination-label" hidden>Move comics to</label>
+      <select id="reading-list-dialog-destination" hidden></select>
+      <div class="actions">
+        <button type="submit" class="btn primary" id="reading-list-dialog-submit">Save</button>
+        <button type="button" class="btn" id="reading-list-dialog-cancel">Cancel</button>
+      </div>
+      <button type="button" class="btn reading-list-danger" id="reading-list-delete" hidden>Delete reading list</button>
+    </form>
+  </dialog>
+  <script type="application/json" id="reading-list-data">{{ reading_list|tojson }}</script>
+  <noscript>Enable JavaScript to view and edit this reading list.</noscript>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_path(request, 'reader_static', path='/js/reading-lists.js') }}"></script>
+{% endblock %}

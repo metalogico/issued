@@ -3,16 +3,21 @@
 {% block body_class %}reader-page{% endblock %}
 
 {% block content %}
+{% set in_reading_list = series_navigation and series_navigation.context == 'reading_list' %}
 <div class="reader" data-comic-uuid="{{ comic_uuid }}"
   data-page-count="{{ page_count }}" data-initial-page="{{ initial_page }}"
   data-was-completed="{{ 'true' if was_completed else 'false' }}"
-  {% if series_navigation %}data-navigation-url="{{ url_path(request, 'api_comic_navigation', comic_uuid=comic_uuid) }}?context=series"{% endif %}
+  {% if series_navigation %}data-navigation-url="{{ url_path(request, 'api_comic_navigation', comic_uuid=comic_uuid) }}?context={{ series_navigation.context }}{% if in_reading_list %}&amp;reading_list_item={{ series_navigation.item_id }}{% endif %}"{% endif %}
+  {% if in_reading_list %}data-reading-list-item-id="{{ series_navigation.item_id }}"{% endif %}
   tabindex="0"
   title="Tap left/right or use arrow keys to navigate">
 
   <div class="reader-controls">
     <div class="reader-toolbar">
-      {% if breadcrumbs %}
+      {% if in_reading_list %}
+      <a href="{{ series_navigation.return_url }}" class="reader-mobile-back reader-comic-link"
+        aria-label="Back to {{ series_navigation.list_name }}" title="Back to reading list">
+      {% elif breadcrumbs %}
       <a href="{{ url_path(request, 'browse_folder', folder_id=breadcrumbs[-1].id) }}" class="reader-mobile-back"
         aria-label="Back to {{ breadcrumbs[-1].name }}" title="Back to {{ breadcrumbs[-1].name }}">
       {% else %}
@@ -28,9 +33,12 @@
           {% if issue_title and issue_title != comic_filename %}
           <p>{{ issue_title }}</p>
           {% endif %}
+          {% if in_reading_list %}
+          <p>{{ series_navigation.list_name }} · {{ series_navigation.chapter_name }}</p>
+          {% endif %}
         </div>
         <p class="reader-mobile-heading">
-          {{ breadcrumbs[-1].name if breadcrumbs else comic_filename }}
+          {{ series_navigation.list_name if in_reading_list else (breadcrumbs[-1].name if breadcrumbs else comic_filename) }}
         </p>
         <div class="reader-page-status">
           <span class="reader-page-counter">
@@ -42,7 +50,7 @@
             <span id="reader-page-total">{{ page_count }}</span>
           </span>
           {% if series_navigation %}
-          <span aria-label="Issue {{ series_navigation.position }} of {{ series_navigation.total }} in this series">
+          <span aria-label="Issue {{ series_navigation.position }} of {{ series_navigation.total }}{% if in_reading_list %} in this reading list{% else %} in this series{% endif %}">
             <span aria-hidden="true">·</span>
             <span class="reader-issue-word">Issue </span>{{ series_navigation.position }} of {{ series_navigation.total }}
           </span>
@@ -56,6 +64,14 @@
       </div>
 
       <div id="reader-actions-panel" class="reader-secondary-actions" role="group" aria-label="Reader actions">
+        {% if in_reading_list and series_navigation.previous %}
+        <div class="reader-list-links">
+          <a class="btn reader-comic-link" href="{{ series_navigation.previous.reader_url }}" title="Previous issue" aria-label="Previous issue">
+            <i data-lucide="chevron-left" aria-hidden="true"></i>
+            <span class="reader-mobile-action-label">Previous issue</span>
+          </a>
+        </div>
+        {% endif %}
         <div id="reader-tags-wrap" class="reader-tags-wrap">
           <span class="reader-mobile-action-heading">Tags</span>
           <div id="reader-tags-chips" class="tag-chips" style="margin-bottom:0"></div>
@@ -179,9 +195,9 @@
     <div class="reader-end-complete">
       <div>
         <i data-lucide="circle-check" aria-hidden="true"></i>
-        <h2>End of series</h2>
+        <h2>{{ 'End of chapter' if in_reading_list else 'End of series' }}</h2>
       </div>
-      <a href="{{ series_navigation.return_url }}" class="btn">Back to series</a>
+      <a href="{{ series_navigation.return_url }}" class="btn{% if in_reading_list %} reader-comic-link{% endif %}">{{ 'Back to reading list' if in_reading_list else 'Back to series' }}</a>
     </div>
     {% endif %}
   </section>

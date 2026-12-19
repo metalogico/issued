@@ -202,14 +202,17 @@ import { createReaderSizing } from './reader-sizing.js';
   const progressPayload = (lastVisible) => ({
     current_page: lastVisible,
     is_completed: completed || lastVisible >= pageCount,
+    reading_list_item_id: reader.dataset.readingListItemId
+      ? Number(reader.dataset.readingListItemId) : null,
   });
 
-  const persistProgress = async (lastVisible, { showError = false } = {}) => {
+  const persistProgress = async (lastVisible, { showError = false, keepalive = false } = {}) => {
     try {
       const response = await fetch(`/reader/api/comic/${encodeURIComponent(comicUuid)}/progress`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(progressPayload(lastVisible)),
+        keepalive,
       });
       if (!response.ok) throw new Error(`Progress save failed with ${response.status}`);
       progressError?.classList.add('hidden');
@@ -223,7 +226,10 @@ import { createReaderSizing } from './reader-sizing.js';
   const saveProgress = (page, rightPage) => {
     const lastVisible = rightPage ?? page;
     clearTimeout(progressTimer);
-    progressTimer = setTimeout(() => { persistProgress(lastVisible); }, 500);
+    progressTimer = setTimeout(() => {
+      progressTimer = null;
+      persistProgress(lastVisible);
+    }, 500);
   };
 
   const navigateToComic = async (event) => {
@@ -231,6 +237,7 @@ import { createReaderSizing } from './reader-sizing.js';
     event.preventDefault();
     const link = event.currentTarget;
     clearTimeout(progressTimer);
+    progressTimer = null;
     link.setAttribute('aria-disabled', 'true');
     const saved = await persistProgress(lastVisiblePage, { showError: true });
     link.removeAttribute('aria-disabled');
@@ -453,6 +460,10 @@ import { createReaderSizing } from './reader-sizing.js';
 
   updatePage(initialPage);
   window.addEventListener('pagehide', () => {
+    if (progressTimer !== null) {
+      clearTimeout(progressTimer);
+      persistProgress(lastVisiblePage, { keepalive: true });
+    }
     sizing?.destroy();
     interactions?.destroy();
     mobileReaderQuery.removeEventListener('change', syncMobileActionsLayout);

@@ -193,6 +193,7 @@ def _comic_entry_xml(
     series_folder_id: Optional[int] = None,
     series_name: Optional[str] = None,
     page_count: int | None = None,
+    entry_id: str | None = None,
 ) -> str:
     """Build OPDS entry XML for a comic. Adds rel=collection when folder is a series (leaf)."""
     links = [
@@ -221,7 +222,7 @@ def _comic_entry_xml(
     return f"""
   <entry>
     <title>{_escape_xml(title)}</title>
-    <id>urn:comic:{comic_uuid}</id>
+    <id>{_escape_xml(entry_id or f"urn:comic:{comic_uuid}")}</id>
     <updated>{updated_ts}</updated>
 {links_str}
   </entry>"""

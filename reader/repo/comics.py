@@ -95,7 +95,7 @@ def search_comics(conn, q: str) -> list[dict]:
     return [dict(row) for row in cur.fetchall()]
 
 
-def search_comics_grouped(conn, q: str) -> list[dict]:
+def search_comics_grouped(conn, q: str, limit: int | None = None, offset: int = 0) -> list[dict]:
     """Comics matching q grouped by parent folder (series), ordered by folder name then filename."""
     if not q or not q.strip():
         return []
@@ -107,8 +107,8 @@ def search_comics_grouped(conn, q: str) -> list[dict]:
          LEFT JOIN tags t ON t.id = ct.tag_id
         """
         + " WHERE c.filename LIKE ? OR m.title LIKE ? OR m.series LIKE ? OR t.name LIKE ?"
-        + " GROUP BY c.id ORDER BY f.name, c.filename",
-        (like, like, like, like),
+        + " GROUP BY c.id ORDER BY f.name, c.filename, c.id LIMIT ? OFFSET ?",
+        (like, like, like, like, limit if limit is not None else -1, offset),
     )
     rows = [dict(row) for row in cur.fetchall()]
     groups: dict[str, list] = {}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Reading Lists — {{ title }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_path(request, 'reader_static', path='/css/reading-lists.css') }}">
+{% endblock %}
+
+{% block content %}
+<div id="reading-lists-index" data-api="{{ url_path(request, 'api_reading_lists') }}"
+  data-list-url="{{ url_path(request, 'browse_reading_lists') }}">
+  <div class="heading-row">
+    <div class="heading-copy">
+      <h1>Reading Lists</h1>
+      <span class="heading-count">{{ reading_lists|length }} {{ 'list' if reading_lists|length == 1 else 'lists' }}</span>
+    </div>
+    <button class="btn primary" type="button" id="create-reading-list">
+      <i data-lucide="plus" aria-hidden="true"></i> New reading list
+    </button>
+  </div>
+  <form id="create-reading-list-form" class="reading-list-form" hidden>
+    <label for="reading-list-name">Name</label>
+    <input id="reading-list-name" name="name" required maxlength="200" autocomplete="off">
+    <button type="submit" class="btn primary">Create</button>
+    <button type="button" class="btn" id="cancel-create-reading-list">Cancel</button>
+  </form>
+  <p id="reading-list-index-error" role="alert" class="reading-list-error" hidden></p>
+
+  {% if reading_lists %}
+  <ul class="cover-grid reading-list-grid">
+    {% for list in reading_lists %}
+    <li>
+      <a class="reading-list-card" href="{{ url_path(request, 'browse_reading_list', list_id=list.id) }}">
+        <div class="reading-list-stack" aria-hidden="true">
+          {% for uuid in list.covers|reverse %}
+          <div class="reading-list-cover stack-{{ list.covers|length - loop.index }}">
+            {% if uuid %}
+            <img src="{{ url_path(request, 'get_thumbnail', comic_uuid=uuid) }}" alt="" loading="lazy">
+            {% else %}
+            <i data-lucide="image-off"></i>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="reading-list-cover stack-0"><i data-lucide="list-ordered"></i></div>
+          {% endfor %}
+        </div>
+        <strong>{{ list.name }}</strong>
+        <span class="muted">{{ list.item_count }} {{ 'comic' if list.item_count == 1 else 'comics' }} · {{ list.chapter_count }} {{ 'chapter' if list.chapter_count == 1 else 'chapters' }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    <i data-lucide="list-ordered" aria-hidden="true"></i>
+    <h2>Create your first reading list</h2>
+    <p>Arrange comics from your library into your own reading order.</p>
+    <button class="btn primary" type="button" data-create-reading-list>Create reading list</button>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_path(request, 'reader_static', path='/js/reading-lists.js') }}"></script>
+{% endblock %}

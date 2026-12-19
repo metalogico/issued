@@ -48,7 +48,32 @@ def test_legacy_database_is_stamped_below_the_data_migrations(db_file):
 
     migrations.stamp_if_needed()
 
-    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0004")
+    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0005")
+
+    migrations.run_migrations(backup=False)
+    assert migrations.get_status() == ("0005", "0005")
+
+
+def test_collects_migration_preserves_existing_metadata(db_file):
+    alembic_command.upgrade(migrations._alembic_cfg(), "0004")
+    with sqlite3.connect(db_file) as conn:
+        conn.execute(
+            """INSERT INTO comics (id, uuid, filename, path, format, file_size,
+                file_modified_at, created_at)
+               VALUES (1, 'comic-1', 'Vol 1.cbz', 'Vol 1.cbz', 'cbz', 10,
+                '2026-04-29', '2026-04-29')"""
+        )
+        conn.execute(
+            "INSERT INTO metadata (comic_id, title, issue_number) VALUES (1, 'Volume 1', 1)"
+        )
+
+    migrations.run_migrations(backup=False)
+
+    with sqlite3.connect(db_file) as conn:
+        assert conn.execute(
+            "SELECT title, issue_number, collects FROM metadata WHERE comic_id = 1"
+        ).fetchone() == ("Volume 1", 1, None)
+    assert migrations.get_status() == ("0005", "0005")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="backslash separators only exist in Windows databases")

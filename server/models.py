@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
+from sqlalchemy import Text
 from sqlmodel import Field, SQLModel, Relationship
 
 class FolderBase(SQLModel):
@@ -53,6 +54,7 @@ class ComicMetadataBase(SQLModel):
     title: Optional[str] = None
     series: Optional[str] = None  # Set from folder name when leaf, never from ComicInfo <Series>
     issue_number: Optional[int] = None
+    collects: Optional[str] = Field(default=None, sa_type=Text)
     publisher: Optional[str] = None
     year: Optional[int] = None
     month: Optional[int] = None

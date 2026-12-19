@@ -326,7 +326,7 @@
   if (!modal || !form || !detailView || !editView) return;
 
   const META_FIELDS = [
-    'title', 'series', 'issue_number', 'publisher', 'year', 'month',
+    'title', 'series', 'issue_number', 'collects', 'publisher', 'year', 'month',
     'writer', 'penciller', 'artist', 'summary', 'score', 'genre',
     'notes', 'web', 'language_iso',
   ];
@@ -379,6 +379,7 @@
       ${data.summary ? `<p class="detail-summary">${esc(data.summary)}</p>` : ''}
       ${tagsList.length ? `<div class="tag-chips" style="margin-top:12px">${tagsList.map((t) => `<span class="tag-chip"><a href="/reader/tags/${encodeURIComponent(t)}">${esc(t)}</a></span>`).join('')}</div>` : ''}
       <dl class="facts">
+        ${data.collects ? `<div class="full-span"><dt>Collects</dt><dd>${esc(data.collects)}</dd></div>` : ''}
         <div><dt>Format</dt><dd>${esc(fmt)}</dd></div>
         <div><dt>Length</dt><dd>${pageCount ? `${pageCount} pages` : '<span class="muted">Unknown</span>'}</dd></div>
         <div><dt>Year / Month</dt><dd>${ym ? esc(ym) : '<span class="muted">Not specified</span>'}</dd></div>
@@ -578,7 +579,7 @@
     META_FIELDS.forEach((name) => {
       const el = form.elements[name];
       if (!el) return;
-      const val = el.value.trim();
+      const val = name === 'collects' ? el.value : el.value.trim();
       payload[name] = val === '' ? null : val;
     });
 

@@ -212,6 +212,91 @@ def test_metadata_endpoint_exposes_drawer_fields_and_complete_all(reader_ui_app)
     assert 'aria-pressed="true"' in complete_res.text
 
 
+def test_collects_metadata_and_ongoing_page(reader_ui_app):
+    _, db_file, engine, client = reader_ui_app
+
+    with Session(engine) as session:
+        folder = Folder(name="Series", path="Series")
+        session.add(folder)
+        session.commit()
+        folder_id = folder.id
+        for uuid, filename, day in (
+            ("volume", "Series Vol 099.cbz", 1),
+            ("single-6", "Series 006.cbz", 2),
+        ):
+            session.add(Comic(
+                uuid=uuid,
+                filename=filename,
+                path=f"Series/{filename}",
+                format="cbz",
+                file_size=500,
+                page_count=28,
+                file_modified_at=datetime(2026, 9, day, tzinfo=timezone.utc),
+                created_at=datetime(2026, 9, day, tzinfo=timezone.utc),
+                folder_id=folder_id,
+            ))
+        session.commit()
+
+    with sqlite3.connect(db_file) as conn:
+        conn.execute("CREATE TABLE ongoing_series (folder_id INTEGER PRIMARY KEY, marked_at DATETIME NOT NULL)")
+        repo.set_ongoing_series(conn, folder_id, True)
+
+    url = "/reader/api/comic/volume/metadata"
+    assert client.get(url).json()["collects"] is None
+    response = client.patch(url, json={
+        "issue_number": 1,
+        "collects": "1,2,3,4,5,7,7,8",
+    })
+    assert response.status_code == 200
+    saved = client.get(url).json()
+    assert saved["collects"] == "1,2,3,4,5,7,8"
+    assert saved["issue_number"] == 1
+
+    for invalid in ("1-5", "1, 2", "1,,2", ",1", "1,", "1,a", " ", "-1", "1.5", 123):
+        response = client.patch(url, json={"collects": invalid, "issue_number": 2})
+        assert response.status_code == 422
+        unchanged = client.get(url).json()
+        assert unchanged["collects"] == saved["collects"]
+        assert unchanged["issue_number"] == 1
+
+    assert client.patch(url, json={"title": "Volume 1"}).status_code == 200
+    assert client.get(url).json()["collects"] == saved["collects"]
+
+    page = client.get(f"/reader/folder/{folder_id}")
+    assert page.status_code == 200
+    assert 'id="meta-collects" name="collects"' in page.text
+    assert 'pattern="[0-9]+(,[0-9]+)*"' in page.text
+
+    ongoing = client.get("/reader/ongoings")
+    assert ongoing.status_code == 200
+    assert "In sequence" in ongoing.text
+    assert "Issue #8" in ongoing.text
+    assert 'href="/reader/comic/volume" class="text-link"' in ongoing.text
+
+    with Session(engine) as session:
+        session.add(Comic(
+            uuid="single-8",
+            filename="Series 008.cbz",
+            path="Series/Series 008.cbz",
+            format="cbz",
+            file_size=500,
+            page_count=28,
+            file_modified_at=datetime(2026, 9, 3, tzinfo=timezone.utc),
+            folder_id=folder_id,
+        ))
+        session.commit()
+    ongoing = client.get("/reader/ongoings")
+    assert "Issue #8" in ongoing.text
+    assert 'href="/reader/comic/single-8" class="text-link"' in ongoing.text
+    assert "In sequence" in ongoing.text
+
+    for empty in ("", None):
+        assert client.patch(url, json={"collects": empty}).status_code == 200
+        assert client.get(url).json()["collects"] is None
+        assert "Issue #99" in client.get("/reader/ongoings").text
+        assert client.patch(url, json={"collects": saved["collects"]}).status_code == 200
+
+
 def test_login_page_uses_only_local_assets_without_external_cdn(reader_ui_app):
     config, _, _, client = reader_ui_app
     config.reader_auth = ReaderAuthConfig(user="reader", password="secret")

@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+import re
+
+
+def parse_collects(value: str | None) -> list[int]:
+    """Parse comma-separated issue numbers, keeping the first occurrence of each."""
+    if value is None or value == "":
+        return []
+    if not re.fullmatch(r"[0-9]+(?:,[0-9]+)*", value):
+        raise ValueError("Collects must contain only issue numbers separated by commas (e.g. 1,2,3).")
+    return list(dict.fromkeys(int(number) for number in value.split(",")))
+
 
 def issue_gaps(issue_numbers: list[int]) -> dict:
     """Return missing integers in the inclusive range [min, max] of distinct issues.

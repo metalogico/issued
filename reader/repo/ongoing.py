@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from ..gaps import issue_gaps
+from ..gaps import issue_gaps, parse_collects
 
 
 def folder_is_leaf(conn, folder_id: int) -> bool:
@@ -76,6 +76,15 @@ def list_ongoing_series_rows(conn) -> list[dict]:
                 return int(token)
         return int(filtered[0])
 
+    def _covered_issues(filename, issue_number, collects) -> list[int]:
+        if collects:
+            return parse_collects(collects)
+        # Prefer filename issue extraction; use metadata only when filename is ambiguous.
+        parsed = _issue_from_filename(filename)
+        if parsed is not None:
+            return [parsed]
+        return [int(issue_number)] if issue_number is not None else []
+
     cur = conn.execute(
         """
         SELECT os.folder_id, f.name AS folder_name,
@@ -109,7 +118,7 @@ def list_ongoing_series_rows(conn) -> list[dict]:
         f"""
         WITH ranked AS (
             SELECT c.folder_id, c.uuid, c.filename,
-                   m.issue_number, m.year, m.month,
+                   m.issue_number, m.collects, m.year, m.month,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.folder_id
                        ORDER BY c.created_at DESC, c.id DESC
@@ -118,7 +127,7 @@ def list_ongoing_series_rows(conn) -> list[dict]:
             LEFT JOIN metadata m ON m.comic_id = c.id
             WHERE c.folder_id IN ({placeholders})
         )
-        SELECT folder_id, uuid, filename, issue_number, year, month
+        SELECT folder_id, uuid, filename, issue_number, collects, year, month
         FROM ranked
         WHERE rn = 1
         """,
@@ -128,13 +137,14 @@ def list_ongoing_series_rows(conn) -> list[dict]:
     for row in cur.fetchall():
         last_by_folder[row["folder_id"]] = dict(row)
 
-    # Issue numbers per folder (filename-first, metadata fallback)
+    # Covered issue numbers per folder, with explicit collections taking precedence.
     cur = conn.execute(
         f"""
         SELECT c.folder_id,
                c.uuid,
                c.filename,
-               m.issue_number
+               m.issue_number,
+               m.collects
         FROM comics c
         LEFT JOIN metadata m ON m.comic_id = c.id
         WHERE c.folder_id IN ({placeholders})
@@ -143,21 +153,21 @@ def list_ongoing_series_rows(conn) -> list[dict]:
     )
     issues_by_folder: dict[int, list[int]] = {fid: [] for fid in folder_ids}
     nulls_by_folder: dict[int, int] = {fid: 0 for fid in folder_ids}
-    max_issue_by_folder: dict[int, int] = {}
+    max_issue_by_folder: dict[int, tuple[int, bool]] = {}
     max_issue_uuid_by_folder: dict[int, str] = {}
     for row in cur.fetchall():
         fid = row["folder_id"]
-        parsed = _issue_from_filename(row["filename"])
-        # Prefer filename issue extraction; use metadata only when filename is ambiguous.
-        num = parsed if parsed is not None else (
-            int(row["issue_number"]) if row["issue_number"] is not None else None
+        numbers = _covered_issues(
+            row["filename"], row["issue_number"], row["collects"]
         )
-        if num is None:
+        if not numbers:
             nulls_by_folder[fid] = nulls_by_folder.get(fid, 0) + 1
             continue
-        issues_by_folder[fid].append(num)
-        if fid not in max_issue_by_folder or num > max_issue_by_folder[fid]:
-            max_issue_by_folder[fid] = num
+        issues_by_folder[fid].extend(numbers)
+        # At the highest issue number, prefer an individual issue over a collection.
+        candidate = (max(numbers), not row["collects"])
+        if fid not in max_issue_by_folder or candidate > max_issue_by_folder[fid]:
+            max_issue_by_folder[fid] = candidate
             max_issue_uuid_by_folder[fid] = row["uuid"]
 
     # Max created_at for sort (most recently added series first)
@@ -177,12 +187,14 @@ def list_ongoing_series_rows(conn) -> list[dict]:
         fid = r["folder_id"]
         nums = issues_by_folder.get(fid, [])
         gap_info = issue_gaps(nums)
-        last_issue_number = max_issue_by_folder.get(fid)
+        last_issue = max_issue_by_folder.get(fid)
+        last_issue_number = last_issue[0] if last_issue is not None else None
         last = last_by_folder.get(fid, {})
         last_issue_uuid = max_issue_uuid_by_folder.get(fid)
-        last_added_issue_number = _issue_from_filename(last.get("filename"))
-        if last_added_issue_number is None and last.get("issue_number") is not None:
-            last_added_issue_number = int(last["issue_number"])
+        last_added_issue_number = max(
+            _covered_issues(last.get("filename"), last.get("issue_number"), last.get("collects")),
+            default=None,
+        )
         out.append(
             {
                 "folder_id": fid,

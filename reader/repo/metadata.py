@@ -41,7 +41,7 @@ def get_metadata(conn, comic_uuid: str) -> dict | None:
         return None
     comic_id = row["id"]
     cur = conn.execute(
-        "SELECT title, series, issue_number, publisher, year, month, writer, penciller, artist, "
+        "SELECT title, series, issue_number, collects, publisher, year, month, writer, penciller, artist, "
         "summary, notes, web, language_iso, score, genre, current_page, is_completed, last_read_at "
         "FROM metadata WHERE comic_id = ?",
         (comic_id,),
@@ -55,6 +55,7 @@ def get_metadata(conn, comic_uuid: str) -> dict | None:
         "title": None,
         "series": None,
         "issue_number": None,
+        "collects": None,
         "publisher": None,
         "year": None,
         "month": None,
@@ -84,12 +85,16 @@ def ensure_metadata_row(conn, comic_id: int) -> None:
     """Insert metadata row for comic_id if missing."""
     cur = conn.execute("SELECT 1 FROM metadata WHERE comic_id = ?", (comic_id,))
     if not cur.fetchone():
-        conn.execute("INSERT INTO metadata (comic_id) VALUES (?)", (comic_id,))
+        conn.execute(
+            "INSERT INTO metadata (comic_id, is_completed) VALUES (?, 0) "
+            "ON CONFLICT(comic_id) DO NOTHING",
+            (comic_id,),
+        )
         conn.commit()
 
 
 _ALLOWED_METADATA_COLUMNS = frozenset({
-    "title", "series", "issue_number", "publisher", "year", "month",
+    "title", "series", "issue_number", "collects", "publisher", "year", "month",
     "writer", "penciller", "artist", "summary", "notes", "web",
     "language_iso", "score", "genre",
 })

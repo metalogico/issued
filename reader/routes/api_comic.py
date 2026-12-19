@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from server.config import get_config
 from server.database import db_connection
@@ -12,6 +12,7 @@ from server.path_utils import to_absolute
 from .. import repo
 from .. import services
 from .. import series
+from ..gaps import parse_collects
 
 router = APIRouter(tags=["reader"])
 
@@ -34,6 +35,7 @@ class MetadataUpdate(BaseModel):
     title: str | None = None
     series: str | None = None
     issue_number: int | None = None
+    collects: str | None = None
     publisher: str | None = None
     year: int | None = None
     month: int | None = None
@@ -46,6 +48,12 @@ class MetadataUpdate(BaseModel):
     language_iso: str | None = None
     score: int | None = None
     genre: str | None = None
+
+    @field_validator("collects")
+    @classmethod
+    def normalize_collects(cls, value: str | None) -> str | None:
+        numbers = parse_collects(value)
+        return ",".join(str(number) for number in numbers) if numbers else None
 
 
 class ProgressUpdate(BaseModel):

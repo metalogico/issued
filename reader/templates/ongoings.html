@@ -28,7 +28,7 @@
     <div class="ongoing-row header">
       <span>Series</span>
       <span>Issues</span>
-      <span>Latest added</span>
+      <span>Latest issue</span>
       <span>Collection</span>
       <span></span>
     </div>
@@ -51,15 +51,12 @@
 
       <div class="latest">
         {% if row.last_comic_uuid %}
-        {% set issue_num = row.get('last_added_issue_number') %}
-        {% if issue_num in (none, '') %}
         {% set issue_num = row.get('last_issue_number') %}
-        {% endif %}
         <a href="{{ url_path(request, 'reader_view', comic_uuid=(row.last_issue_uuid or row.last_comic_uuid)) }}" class="text-link">
           {% if issue_num not in (none, '') %}Issue #{{ issue_num }}{% else %}Issue —{% endif %}
         </a>
         {% if row.last_added_at %}
-        <br><small class="muted">Added {{ row.last_added_at[:10] }}</small>
+        <br><small class="muted">Last added {{ row.last_added_at[:10] }}</small>
         {% endif %}
         {% else %}
         <span class="muted">—</span>

@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from reader import repo
 
 
@@ -29,6 +31,7 @@ def _setup_schema(conn: sqlite3.Connection) -> None:
             id INTEGER PRIMARY KEY,
             comic_id INTEGER UNIQUE NOT NULL,
             issue_number INTEGER NULL,
+            collects TEXT NULL,
             year INTEGER NULL,
             month INTEGER NULL
         );
@@ -130,3 +133,71 @@ def test_ongoing_rows_ignore_year_and_book_numbers_for_gap_detection():
     assert len(rows) == 1
     assert rows[0]["missing_issues"] == [4]
     assert rows[0]["last_issue_number"] == 5
+
+
+@pytest.mark.parametrize(
+    "comics, missing, latest, latest_uuid",
+    [
+        (
+            [("tpb", "Vol 1.cbz", 1, "1,2,3,4,5")]
+            + [(f"issue-{n}", f"Issue {n}.cbz", n, None) for n in range(6, 11)],
+            [], 10, "issue-10",
+        ),
+        (
+            [
+                ("issue-1", "Issue 1.cbz", 1, None),
+                ("tpb", "Vol 2.cbz", 4, "3,5,6"),
+            ],
+            [2, 4], 6, "tpb",
+        ),
+        (
+            [
+                ("tpb", "Collected edition.cbz", None, "11,12,13,14,15"),
+                ("issue-15", "Issue 015.cbz", 15, None),
+            ],
+            [], 15, "issue-15",
+        ),
+        (
+            [
+                ("issue-15", "Issue 015.cbz", 15, None),
+                ("tpb", "Collected edition.cbz", None, "11,12,13,14,15"),
+            ],
+            [], 15, "issue-15",
+        ),
+        (
+            [
+                ("tpb", "Collected edition.cbz", None, "11,12,13,14,15"),
+                ("issue-10", "Issue 010.cbz", 10, None),
+            ],
+            [], 15, "tpb",
+        ),
+    ],
+)
+def test_ongoing_rows_use_collected_issue_numbers(comics, missing, latest, latest_uuid):
+    with sqlite3.connect(":memory:") as conn:
+        conn.row_factory = sqlite3.Row
+        _setup_schema(conn)
+        conn.execute("INSERT INTO folders (id, name, path) VALUES (5, 'Series', 'Series')")
+        conn.execute("INSERT INTO ongoing_series VALUES (5, '2026-04-29T10:00:00')")
+
+        for comic_id, (uuid, filename, issue_number, collects) in enumerate(comics, start=1):
+            conn.execute(
+                """
+                INSERT INTO comics
+                    (id, uuid, filename, path, format, file_size, file_modified_at, created_at, folder_id)
+                VALUES (?, ?, ?, ?, 'cbz', 1, '2026-04-29T10:00:00', ?, 5)
+                """,
+                (comic_id, uuid, filename, f"Series/{filename}", f"2026-04-{comic_id:02}T10:00:00"),
+            )
+            conn.execute(
+                "INSERT INTO metadata (comic_id, issue_number, collects) VALUES (?, ?, ?)",
+                (comic_id, issue_number, collects),
+            )
+
+        row, = repo.list_ongoing_series_rows(conn)
+        assert row["missing_issues"] == missing
+        assert row["last_issue_number"] == latest
+        assert row["last_issue_uuid"] == latest_uuid
+        assert row["issue_count"] == len(comics)
+        assert row["has_numbered_issues"] is True
+        assert row["has_null_issue_numbers"] is False

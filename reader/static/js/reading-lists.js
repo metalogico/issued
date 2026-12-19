@@ -5,15 +5,6 @@ function element(tag, className = '', text = '') {
   return node;
 }
 
-function setComicTitle(node, title, prefix = '') {
-  const match = title.match(/^(.+)(\.(?:cbz|cbr|cb7|pdf))$/i);
-  if (!match) {
-    node.textContent = prefix + title;
-    return;
-  }
-  node.replaceChildren(prefix + match[1], element('span', 'comic-filename-extension', match[2]));
-}
-
 function button(text, handler, label = text) {
   const node = element('button', 'btn', text);
   node.type = 'button';
@@ -324,11 +315,11 @@ function setupEditor(root) {
     const title = element('strong');
     if (!editing && item.uuid) {
       const link = element('a');
-      setComicTitle(link, item.title);
+      window.setComicFilename(link, item.title);
       link.href = item.reader_url;
       title.append(link);
     } else {
-      setComicTitle(title, item.title);
+      window.setComicFilename(title, item.title);
     }
     copy.append(title, rowProgress(item));
     row.append(copy);
@@ -412,7 +403,7 @@ function setupEditor(root) {
   function renderLibrary() {
     const missing = list.items.find((item) => item.id === relinking);
     byId('relink').hidden = !missing;
-    setComicTitle(byId('relink-title'), missing ? missing.title : '', missing ? 'Relink ' : '');
+    window.setComicFilename(byId('relink-title'), missing ? missing.title : '', missing ? 'Relink ' : '');
     byId('destination').disabled = !!missing;
     renderSearchResults();
   }
@@ -432,11 +423,11 @@ function setupEditor(root) {
     for (const group of groups) {
       nodes.push(element('h3', 'reading-list-result-heading', group.series || 'Library'));
       for (const comic of group.comics) {
-        const title = comic.title || comic.filename;
+        const title = comic.filename;
         const row = element('div', 'reading-list-result');
         const copy = element('div', 'reading-list-row-copy');
         const heading = element('strong');
-        setComicTitle(heading, title);
+        window.setComicFilename(heading, title);
         copy.append(heading);
         row.append(cover(comic.thumbnail_url), copy);
         if (used.has(comic.uuid)) {

@@ -31,6 +31,7 @@ def comic_reader_url(request: Request, item: dict) -> str:
 def present_list(request: Request, reading_list: dict) -> dict:
     for item in reading_list["items"]:
         if item["uuid"]:
+            item["title"] = item["filename"]
             item["reader_url"] = comic_reader_url(request, item)
             item["thumbnail_url"] = request.url_for("get_thumbnail", comic_uuid=item["uuid"]).path
     reading_list["sections"] = [

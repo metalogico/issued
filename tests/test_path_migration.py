@@ -48,10 +48,10 @@ def test_legacy_database_is_stamped_below_the_data_migrations(db_file):
 
     migrations.stamp_if_needed()
 
-    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0006")
+    assert migrations.get_status() == (migrations.LEGACY_BASELINE, "0007")
 
     migrations.run_migrations(backup=False)
-    assert migrations.get_status() == ("0006", "0006")
+    assert migrations.get_status() == ("0007", "0007")
 
 
 def test_collects_migration_preserves_existing_metadata(db_file):
@@ -73,7 +73,7 @@ def test_collects_migration_preserves_existing_metadata(db_file):
         assert conn.execute(
             "SELECT title, issue_number, collects FROM metadata WHERE comic_id = 1"
         ).fetchone() == ("Volume 1", 1, None)
-    assert migrations.get_status() == ("0006", "0006")
+    assert migrations.get_status() == ("0007", "0007")
 
 
 def test_migration_backup_includes_committed_wal_changes(db_file):

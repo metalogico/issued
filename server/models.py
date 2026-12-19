@@ -82,6 +82,21 @@ class ComicMetadata(ComicMetadataBase, table=True):
     comic: Optional[Comic] = Relationship(back_populates="metadata_rel")
 
 
+class ArchiveIssue(SQLModel, table=True):
+    __tablename__ = "archive_issues"
+
+    id: str = Field(primary_key=True, default_factory=lambda: str(uuid.uuid4()))
+    path: str = Field(unique=True, index=True)
+    error: str
+
+
+class TitleOverride(SQLModel, table=True):
+    __tablename__ = "title_overrides"
+
+    path: str = Field(primary_key=True)
+    title: str
+
+
 class Tag(SQLModel, table=True):
     __tablename__ = "tags"
 

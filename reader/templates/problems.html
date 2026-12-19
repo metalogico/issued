@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Problems — {{ library_title }}{% endblock %}
+
+{% block content %}
+<div class="problems-index">
+  <div class="heading-row">
+    <div class="heading-copy">
+      <h1>Problems</h1>
+      {% set total = titles|length + archives|length + thumbnails|length %}
+      <span class="heading-count" id="problems-total">{{ total }} {{ 'problem' if total == 1 else 'problems' }}</span>
+    </div>
+  </div>
+
+  {% for label, rows, kind, icon in [
+    ('Title mismatch', titles, 'title', 'file-text'),
+    ('Unreadable archives', archives, 'archive', 'archive'),
+    ('Missing thumbnails', thumbnails, 'thumbnail', 'image-off')
+  ] %}
+  <section class="section problem-section" aria-labelledby="problems-{{ kind }}">
+    <div class="section-head">
+      <div class="section-title">
+        <h2 id="problems-{{ kind }}">{{ label }}</h2>
+        <span class="number problem-count">{{ rows|length }}</span>
+      </div>
+    </div>
+    {% if kind == 'title' and rows %}
+    <p class="problem-hint muted">Update title to match the file name without its extension.</p>
+    {% endif %}
+    <p class="problem-empty muted" {% if rows %}hidden{% endif %}>No problems found.</p>
+    {% if rows %}
+    <ul class="problem-list">
+      {% for row in rows %}
+      <li class="problem-row">
+        <i data-lucide="{{ icon }}" aria-hidden="true" class="problem-icon"></i>
+        <div class="problem-copy">
+          {% if kind == 'title' %}
+          <dl class="problem-title-comparison">
+            <div>
+              <dt>File name</dt>
+              <dd>{{ row.filename }}</dd>
+            </div>
+            <div>
+              <dt>Title</dt>
+              <dd>{{ row.title }}</dd>
+            </div>
+          </dl>
+          <small class="problem-path">{{ row.path }}</small>
+          {% else %}
+          <strong>{{ row.filename if kind != 'archive' else row.path.split('/')[-1] }}</strong>
+          <small class="problem-path">{{ row.path }}</small>
+          {% if kind == 'archive' %}
+          <div class="problem-detail">{{ row.error }}</div>
+          {% endif %}
+          {% endif %}
+          <p class="problem-error" role="alert" hidden></p>
+        </div>
+        {% if kind == 'title' %}
+        <button class="btn problem-action" type="button" data-url="{{ url_path(request, 'update_problem_metadata', comic_uuid=row.uuid) }}">
+          <i data-lucide="pencil" aria-hidden="true"></i>Update title
+        </button>
+        {% elif kind == 'thumbnail' %}
+        <button class="btn problem-action" type="button" data-url="{{ url_path(request, 'generate_problem_thumbnail', comic_uuid=row.uuid) }}">
+          <i data-lucide="image" aria-hidden="true"></i>Generate thumbnail
+        </button>
+        {% else %}
+        <a class="btn" href="{{ url_path(request, 'download_archive_issue', issue_id=row.id) }}" download target="_blank" rel="noopener">
+          <i data-lucide="download" aria-hidden="true"></i>Download
+        </a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_path(request, 'reader_static', path='/js/problems.js') }}"></script>
+{% endblock %}

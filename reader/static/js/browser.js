@@ -370,15 +370,16 @@
     if (detailReadLink) detailReadLink.href = `/reader/comic/${encodeURIComponent(uuid)}`;
 
     detailBody.innerHTML = `
-      <img class="detail-cover" src="/opds/comic/${encodeURIComponent(uuid)}/thumbnail" alt="${esc(data.title || data.filename)} cover">
+      <img class="detail-cover" src="/opds/comic/${encodeURIComponent(uuid)}/thumbnail" alt="${esc(data.filename)} cover">
       ${data.publisher ? `<div class="eyebrow">${esc(data.publisher)}</div>` : ''}
-      <h2 class="detail-title">${esc(data.title || data.filename)}${data.issue_number != null ? ` <span class="muted">#${esc(data.issue_number)}</span>` : ''}</h2>
+      <h2 class="detail-title"></h2>
       ${data.series ? `<p class="muted">${esc(data.series)}</p>` : ''}
       <div class="progress-line"><span style="width:${pct}%"></span></div>
       <small>${esc(progressLabel)}</small>
       ${data.summary ? `<p class="detail-summary">${esc(data.summary)}</p>` : ''}
       ${tagsList.length ? `<div class="tag-chips" style="margin-top:12px">${tagsList.map((t) => `<span class="tag-chip"><a href="/reader/tags/${encodeURIComponent(t)}">${esc(t)}</a></span>`).join('')}</div>` : ''}
       <dl class="facts">
+        ${data.issue_number != null ? `<div><dt>Issue</dt><dd>#${esc(data.issue_number)}</dd></div>` : ''}
         ${data.collects ? `<div class="full-span"><dt>Collects</dt><dd>${esc(data.collects)}</dd></div>` : ''}
         <div><dt>Format</dt><dd>${esc(fmt)}</dd></div>
         <div><dt>Length</dt><dd>${pageCount ? `${pageCount} pages` : '<span class="muted">Unknown</span>'}</dd></div>
@@ -407,6 +408,7 @@
         </a>
       </div>
     `;
+    window.setComicFilename(detailBody.querySelector('.detail-title'), data.filename);
     if (window.lucide) window.lucide.createIcons();
 
     document.getElementById('drawer-toggle-complete')?.addEventListener('click', async () => {

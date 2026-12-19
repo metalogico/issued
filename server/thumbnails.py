@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from PIL import Image
 from sqlmodel import Session
@@ -50,10 +51,16 @@ def _save_thumbnail(
     quality: int,
 ) -> None:
     thumb_path.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(BytesIO(img_bytes)) as im:
-        im = im.convert("RGB")
-        im.thumbnail((width, height))
-        im.save(thumb_path, format="WEBP", quality=quality)
+    with NamedTemporaryFile(dir=thumb_path.parent, suffix=".tmp", delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+    try:
+        with Image.open(BytesIO(img_bytes)) as im:
+            im = im.convert("RGB")
+            im.thumbnail((width, height))
+            im.save(temporary_path, format="WEBP", quality=quality)
+        temporary_path.replace(thumb_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 def generate_thumbnail_for_comic(

@@ -126,6 +126,12 @@
           <span id="sidebar-tags-count" class="count">{{ sidebar_counts.tags_count }}</span>
           {% endif %}
         </a>
+        <a href="{{ url_path(request, 'browse_problems') }}"
+          class="nav-link {% if active_nav|default('') == 'problems' %}active{% endif %}"
+          {% if active_nav|default('') == 'problems' %}aria-current="page"{% endif %}>
+          <i data-lucide="alert-circle" aria-hidden="true"></i>
+          <span>Problems</span>
+        </a>
       </nav>
     </div>
 

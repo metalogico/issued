@@ -24,7 +24,7 @@ from .comicinfo import ComicMetadataUpdate, read_comicinfo_from_archive
 from .config import IssuedConfig
 from .database import get_engine, init_db
 from .logging_config import get_logger
-from .models import Comic, Folder
+from .models import ArchiveIssue, Comic, Folder, TitleOverride
 from .path_utils import to_absolute, to_relative
 from .repository import Repository
 from .thumbnails import generate_thumbnail_for_comic
@@ -79,6 +79,7 @@ def library_is_ready(config: IssuedConfig) -> bool:
     init_db()
     with Session(get_engine()) as session:
         db_count = session.exec(select(func.count()).select_from(Comic)).one()
+        db_count += session.exec(select(func.count()).select_from(ArchiveIssue)).one()
 
     if db_count == 0:
         return True
@@ -210,6 +211,17 @@ def _should_skip_comic(
     return True
 
 
+def _record_unreadable_archive(
+    path: Path, error: Exception, config: IssuedConfig, repo: Repository,
+) -> None:
+    logger.error(f"✗ {path.name} - Unable to open archive: {error}")
+    repo.record_archive_issue(path, str(error) or type(error).__name__)
+    deleted_uuids = repo.delete_comic_by_path(path)
+    repo.commit()
+    if deleted_uuids:
+        delete_thumbnails(deleted_uuids, config.thumbnails_dir)
+
+
 def process_comic(
     comic_path: Path,
     folder_id: int,
@@ -223,9 +235,13 @@ def process_comic(
     """
     try:
         stat = comic_path.stat()
-    except (FileNotFoundError, PermissionError) as exc:
+    except FileNotFoundError as exc:
         logger.error(f"✗ {comic_path.name} - Unable to stat: {exc}")
         return None, False, True, False
+    except PermissionError as exc:
+        existing = repo.get_comic_by_path(comic_path) is not None
+        _record_unreadable_archive(comic_path, exc, config, repo)
+        return None, existing, True, False
 
     file_mtime = datetime.fromtimestamp(stat.st_mtime)
     file_size = stat.st_size
@@ -237,14 +253,7 @@ def process_comic(
     try:
         detected_format = detect_archive_format(comic_path)
     except Exception as exc:
-        logger.error(f"✗ {comic_path.name} - CORRUPT: {exc}")
-
-        if existing:
-            deleted_uuids = repo.delete_comic_by_path(comic_path)
-            repo.commit()
-            if deleted_uuids:
-                delete_thumbnails(deleted_uuids, config.thumbnails_dir)
-
+        _record_unreadable_archive(comic_path, exc, config, repo)
         return None, existing, True, False
 
     if _should_skip_comic(comic_in_db, file_mtime, force, detected_format):
@@ -254,14 +263,7 @@ def process_comic(
     try:
         page_count = validate_and_count_pages(comic_path, detected_format)
     except Exception as exc:
-        logger.error(f"✗ {comic_path.name} - CORRUPT: {exc}")
-        
-        if existing:
-            deleted_uuids = repo.delete_comic_by_path(comic_path)
-            repo.commit()
-            if deleted_uuids:
-                delete_thumbnails(deleted_uuids, config.thumbnails_dir)
-
+        _record_unreadable_archive(comic_path, exc, config, repo)
         return None, existing, True, False
 
     # Process comic
@@ -281,9 +283,6 @@ def process_comic(
         thumbnail_generated=thumb_gen,
     )
 
-    # Generate thumbnail
-    thumb_success = generate_thumbnail_for_comic(comic.uuid, comic_path, config, repo)
-
     # ComicInfo.xml metadata: parse when available; series from folder name only when leaf (never from ComicInfo <Series>)
     comicinfo = read_comicinfo_from_archive(comic_path)
     is_leaf = not repo.folder_has_subfolders(folder_id)
@@ -291,6 +290,9 @@ def process_comic(
     
     # Check if ComicInfo has actual data (not just an empty model)
     comicinfo_fields = comicinfo.model_dump(exclude_none=True) if comicinfo else {}
+    title_override = repo.get_title_override(comic_path)
+    if title_override is not None:
+        comicinfo_fields["title"] = title_override.title
     
     if comicinfo_fields:
         # Has ComicInfo data
@@ -303,13 +305,18 @@ def process_comic(
         # No ComicInfo, but set series from folder name
         repo.update_comic_metadata(comic.id, ComicMetadataUpdate(series=series_from_folder))
 
+    comic_uuid = comic.uuid
+    repo.clear_archive_issue(comic_path)
     repo.commit()
+
+    # Generate thumbnail after the catalog and problem state have been synced.
+    thumb_success = generate_thumbnail_for_comic(comic_uuid, comic_path, config, repo)
 
     # Log with inline status
     thumb_status = "✓" if thumb_success else "✗"
     logger.debug(f"{thumb_status} {comic_path.name} ({page_count} pages)")
 
-    return comic.uuid, existing, False, thumb_success
+    return comic_uuid, existing, False, thumb_success
 
 
 def scan_file(path: Path, config: IssuedConfig) -> None:
@@ -376,6 +383,7 @@ def delete_path(path: Path, config: IssuedConfig) -> None:
                 # It's a folder (or was a folder)
                 comic_uuids = repo.delete_comics_under_path(path)
                 repo.delete_folder_by_path(path)
+                repo.delete_problem_state(path, subtree=True)
                 repo.commit()
 
                 if comic_uuids:
@@ -387,6 +395,8 @@ def delete_path(path: Path, config: IssuedConfig) -> None:
             else:
                 # It's a file
                 comic_uuids = repo.delete_comic_by_path(path)
+                if not path.exists():
+                    repo.delete_problem_state(path)
                 repo.commit()
 
                 if comic_uuids:
@@ -420,6 +430,7 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                 
                 repo.update_folder_path(src_path, dest_path)
                 repo.update_comic_paths(src_path, dest_path)
+                repo.move_problem_state(src_path, dest_path, subtree=True)
                 repo.commit()
                 
                 dest_rel = dest_path.relative_to(base_path)
@@ -428,8 +439,11 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
             else:
                 # File moved
                 if not is_comic_file(dest_path):
+                    repo.delete_problem_state(src_path)
+                    repo.commit()
                     return
 
+                repo.move_problem_state(src_path, dest_path)
                 comic = repo.get_comic_by_path(src_path)
                 if comic:
                     from .path_utils import to_relative
@@ -440,6 +454,10 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                     comic.folder_id = folder.id
                     comic.filename = dest_path.name
                     session.add(comic)
+                    title_override = repo.get_title_override(dest_path)
+                    if title_override is not None:
+                        repo.update_comic_metadata(comic.id, ComicMetadataUpdate(title=title_override.title))
+                    repo.clear_archive_issue(dest_path)
                     repo.commit()
 
                     logger.info(f"[→] Moved: {src_path.name} → {dest_path.name}")
@@ -531,6 +549,22 @@ def scan_library(
                 if deleted_uuids:
                     delete_thumbnails(deleted_uuids, config.thumbnails_dir)
                 stats["deleted"] += 1
+
+        # Clear problems and overrides for genuinely removed files, including
+        # corrupt archives that never had an entry in the comic catalog.
+        for model in (ArchiveIssue, TitleOverride):
+            statement = select(model)
+            if base != library_root:
+                statement = statement.where(col(model.path).startswith(f"{base_rel_str}/", autoescape=True))
+            for record in session.exec(statement).all():
+                candidate = to_absolute(record.path, library_root)
+                try:
+                    candidate.stat()
+                except FileNotFoundError:
+                    session.delete(record)
+                except OSError:
+                    # Preserve state when the file cannot be checked.
+                    continue
 
         # Handle deleted folders: remove from DB any folder under 'base' that no longer exists on disk
         if base == library_root:

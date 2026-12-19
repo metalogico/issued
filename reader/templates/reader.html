@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros/comic-filename.html" import comic_filename_text %}
 {% block title %}{{ title }}{% endblock %}
 {% block body_class %}reader-page{% endblock %}
 
@@ -29,7 +30,7 @@
 
       <div class="reader-summary">
         <div class="reader-desktop-heading">
-          <h1>{{ comic_filename }}</h1>
+          <h1>{{ comic_filename_text(comic_filename) }}</h1>
           {% if issue_title and issue_title != comic_filename %}
           <p>{{ issue_title }}</p>
           {% endif %}
@@ -178,7 +179,7 @@
       <img src="{{ series_navigation.next.thumbnail_url }}" alt="" onerror="this.classList.add('hidden')">
       <div class="reader-end-copy">
         <p class="eyebrow" style="margin-bottom:2px">Up next</p>
-        <h2>{{ series_navigation.next.title or series_navigation.next.filename }}</h2>
+        <h2>{{ comic_filename_text(series_navigation.next.filename) }}</h2>
         {% if series_navigation.missing_issues_to_next %}
         <p class="reader-end-gaps">
           Missing issue{% if series_navigation.missing_issues_to_next|length > 1 %}s{% endif %}:

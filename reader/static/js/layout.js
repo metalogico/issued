@@ -1,4 +1,16 @@
 (() => {
+  window.setComicFilename = (node, filename, prefix = '') => {
+    const dot = filename.lastIndexOf('.');
+    if (dot <= 0) {
+      node.textContent = prefix + filename;
+      return;
+    }
+    const extension = document.createElement('span');
+    extension.className = 'comic-filename-extension';
+    extension.textContent = filename.slice(dot);
+    node.replaceChildren(prefix + filename.slice(0, dot), extension);
+  };
+
   const widthStorageKey = 'issued-layout-width';
   const sizeStorageKey = 'issued-thumbnail-size';
   const borderlessStorageKey = 'issued-borderless-collage';

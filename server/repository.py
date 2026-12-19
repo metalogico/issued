@@ -12,7 +12,7 @@ from typing import List, Optional, Set, Tuple
 from sqlalchemy import delete
 from sqlmodel import Session, select, col, func
 
-from .models import Folder, Comic, ComicMetadata, ComicTag, ReadingListItem
+from .models import Folder, Comic, ComicMetadata, ComicTag, ReadingListItem, ArchiveIssue, TitleOverride
 from .config import IssuedConfig
 from .path_utils import to_relative, to_absolute
 from .comicinfo import ComicMetadataUpdate
@@ -32,6 +32,49 @@ class Repository:
     def commit(self) -> None:
         """Commit the current transaction. Callers control when to commit."""
         self.session.commit()
+
+    def record_archive_issue(self, path: Path, error: str) -> None:
+        from sqlalchemy.dialects.sqlite import insert
+
+        issue = ArchiveIssue(path=to_relative(path, self.library_root), error=error)
+        statement = insert(ArchiveIssue).values(id=issue.id, path=issue.path, error=error)
+        self.session.execute(statement.on_conflict_do_update(
+            index_elements=["path"], set_={"error": error}
+        ))
+
+    def clear_archive_issue(self, path: Path) -> None:
+        relative = to_relative(path, self.library_root)
+        self.session.execute(delete(ArchiveIssue).where(ArchiveIssue.path == relative))
+
+    def get_title_override(self, path: Path) -> Optional[TitleOverride]:
+        return self.session.get(TitleOverride, to_relative(path, self.library_root))
+
+    def delete_problem_state(self, path: Path, subtree: bool = False) -> None:
+        relative = to_relative(path, self.library_root).rstrip("/")
+        for model in (ArchiveIssue, TitleOverride):
+            condition = model.path == relative
+            if subtree:
+                condition = condition | col(model.path).startswith(f"{relative}/", autoescape=True)
+            self.session.execute(delete(model).where(condition))
+
+    def move_problem_state(self, source: Path, destination: Path, subtree: bool = False) -> None:
+        old = to_relative(source, self.library_root).rstrip("/")
+        new = to_relative(destination, self.library_root).rstrip("/")
+        for model in (ArchiveIssue, TitleOverride):
+            condition = model.path == old
+            if subtree:
+                condition = condition | col(model.path).startswith(f"{old}/", autoescape=True)
+            for record in self.session.exec(select(model).where(condition)).all():
+                target = new + record.path[len(old):]
+                if target == record.path:
+                    continue
+                self.session.execute(delete(model).where(model.path == target))
+                if model is TitleOverride:
+                    self.session.delete(record)
+                    self.session.add(TitleOverride(path=target, title=record.title))
+                else:
+                    record.path = target
+            self.session.flush()
 
     def get_or_create_folder(self, path: Path) -> Folder:
         """Upsert a folder row based on its absolute path.
@@ -185,13 +228,10 @@ class Repository:
     def _delete_comic(self, comic: Comic) -> None:
         # Older databases may have comic_tags without ON DELETE CASCADE.
         self.session.execute(delete(ComicTag).where(ComicTag.comic_id == comic.id))
-        title = self.session.exec(
-            select(ComicMetadata.title).where(ComicMetadata.comic_id == comic.id)
-        ).first() or comic.filename
         for item in self.session.exec(
             select(ReadingListItem).where(ReadingListItem.comic_id == comic.id)
         ):
-            item.saved_title = title
+            item.saved_title = comic.filename
         self.session.delete(comic)
 
     def delete_folder_by_path(self, path: Path) -> None:

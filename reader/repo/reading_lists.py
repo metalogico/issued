@@ -94,8 +94,7 @@ def delete_chapter(conn, list_id: int, chapter_id: int, destination_id: int | No
 def _comic_for_list(conn, list_id: int, comic_uuid: str) -> tuple[int, str]:
     row = conn.execute(
         """
-        SELECT c.id, COALESCE(NULLIF(m.title, ''), c.filename) AS title
-        FROM comics c LEFT JOIN metadata m ON m.comic_id = c.id
+        SELECT c.id, c.filename FROM comics c
         WHERE c.uuid = ?
         """,
         (comic_uuid,),
@@ -107,7 +106,7 @@ def _comic_for_list(conn, list_id: int, comic_uuid: str) -> tuple[int, str]:
         (list_id, row["id"]),
     ).fetchone():
         raise ReadingListConflict("This comic is already in the reading list.")
-    return row["id"], row["title"]
+    return row["id"], row["filename"]
 
 
 def _ordered_items(conn, list_id: int) -> list[tuple[int, int]]:

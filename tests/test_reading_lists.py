@@ -157,6 +157,7 @@ def test_missing_comics_are_kept_skipped_and_manually_relinked(library):
     for uuid in ("A-1", "A-2", "B-1"):
         reading_list = add(client, reading_list, uuid, chapter)
     first, missing, last = reading_list["items"]
+    assert missing["title"] == "A 02.cbz"
     with Session(engine) as session:
         comic = Repository(session, config.library_path).get_comic_by_uuid("A-2")
         tag = Tag(name="Example")
@@ -170,7 +171,7 @@ def test_missing_comics_are_kept_skipped_and_manually_relinked(library):
     base = f"{API}/{reading_list['id']}"
     reading_list = client.get(base).json()
     assert reading_list["items"][1]["uuid"] is None
-    assert reading_list["items"][1]["title"] == "A #2"
+    assert reading_list["items"][1]["title"] == "A 02.cbz"
     assert nav(client, first)["next"]["id"] == last["id"]
     section = reading_list["sections"][0]["section_id"]
     feed = f"/opds/reading-lists/{reading_list['id']}/section/{section}"

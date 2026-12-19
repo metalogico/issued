@@ -9,5 +9,5 @@ Modules:
 - config: INI parsing and config object
 """
 
-__version__ = "0.3.3"
+__version__ = "0.3.4"
 

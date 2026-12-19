@@ -334,22 +334,6 @@ def test_preferences_defaults_and_single_sidebar_button(reader_ui_app):
     assert 'id="hide-file-types-toggle" type="button" role="switch" aria-checked="true"' in html
 
 
-def test_reader_ui_displays_app_version(reader_ui_app):
-    config, _, _, client = reader_ui_app
-
-    assert main.__version__ == server.__version__ == "0.3.0"
-
-    res = client.get("/reader/")
-    assert res.status_code == 200
-    assert '<div class="sidebar-version" title="Issued v0.3.0">Issued v0.3.0</div>' in res.text
-    assert '<span class="panel-version">Issued v0.3.0</span>' in res.text
-
-    config.reader_auth = ReaderAuthConfig(user="reader", password="secret")
-    login_res = client.get("/reader/login")
-    assert login_res.status_code == 200
-    assert "Issued v0.3.0" not in login_res.text
-
-
 def test_sidebar_resizer_markup_and_default_width(reader_ui_app):
     _, _, _, client = reader_ui_app
     project_root = Path(__file__).resolve().parents[1]

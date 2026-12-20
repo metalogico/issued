@@ -1,5 +1,3 @@
-# Issued
-
 **Your personal comic library server**
 
 Host your digital comics (CBZ/CBR/CB7/PDF files) on your home server and read them on any device. Issued automatically organizes your collection and makes it available through mobile apps like Panels, Chunky, or a built-in web reader.
@@ -45,20 +43,25 @@ All formats support:
 > PSE pages are served as JPEG. Existing JPEGs are passed through unchanged; other page images are converted on the fly at high quality, without resizing or modifying the original files. Streaming pages does not update reading progress.
 
 ## Collection view
-<img width="2314" height="1998" alt="image" src="https://github.com/user-attachments/assets/3e69bb33-28e4-4bcd-ad35-b2b29a4b1ff4" />
+<img src="https://useissued.com/img/hero-collection.webp" />
 
+## Reading Lists with chapters
+<img src="https://useissued.com/img/screenshot-reading-lists.webp" />
 
 ## Web and Mobile reader
-<img width="2108" height="1986" alt="image" src="https://github.com/user-attachments/assets/c2079181-d3ee-4a91-b5a1-264177f0ada3" />
+<img src="https://useissued.com/img/screenshot-reader.webp" />
 
+## Ongoing series
+<img src="https://useissued.com/img/screenshot-ongoing.webp" />
 
 ## Edit metadata (uses ComicInfo.xml if available)
-<img width="2120" height="1980" alt="image" src="https://github.com/user-attachments/assets/971ca199-080c-40be-be9c-9c7b232ce6b0" />
-
+<img src="https://useissued.com/img/screenshot-metadata.webp" />
 
 ## Continue reading and Last Added
-<img width="2216" height="1720" alt="image" src="https://github.com/user-attachments/assets/6b989866-fca2-44e0-85c4-06513065d1a7" />
+<img src="https://useissued.com/img/screenshot-library.webp" />
 
+## Library Problems
+<img src="https://useissued.com/img/screenshot-problems.webp" /> 
 
 
 ## Before You Start

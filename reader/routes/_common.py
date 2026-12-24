@@ -80,8 +80,15 @@ def _sidebar_context(
     active_folder_id: int | None = None,
 ) -> dict:
     """Shared sidebar navigation tree, active path, counts, and auth flag."""
+    folder_tree = repo.get_folder_tree(conn)
+    if len(folder_tree) == 1:
+        root = folder_tree[0]
+        folder_tree = root["children"]
+        if active_folder_id == root["id"]:
+            active_folder_id = None
+
     return {
-        "folder_tree": repo.get_folder_tree(conn),
+        "folder_tree": folder_tree,
         "active_folder_ancestors": repo.get_folder_ancestor_ids(conn, active_folder_id),
         "active_folder_id": active_folder_id,
         "active_nav": active_nav,

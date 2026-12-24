@@ -111,6 +111,42 @@ def test_continue_route_empty_and_populated(reader_ui_app):
     assert "continue-reading-remove" in populated_res.text
 
 
+def test_sidebar_promotes_only_a_single_root(reader_ui_app):
+    _, _, engine, client = reader_ui_app
+
+    def sidebar(path):
+        response = client.get(path)
+        assert response.status_code == 200
+        return response.text.split('<nav aria-label="Main">', 1)[1].split("</nav>", 1)[0]
+
+    assert 'class="tree"' not in sidebar("/reader/")
+    with Session(engine) as session:
+        root = Folder(name="comics", path="comics")
+        session.add(root)
+        session.flush()
+        child = Folder(name="DC Comics", path="comics/DC Comics", parent_id=root.id)
+        session.add(child)
+        session.flush()
+        child_url = f"/reader/folder/{child.id}"
+        session.add(Folder(name="Batman", path="comics/DC Comics/Batman", parent_id=child.id))
+        session.commit()
+
+        home = sidebar("/reader/")
+        assert "<span>Test Library</span>" in home
+        assert ">comics</a>" not in home
+        assert ">DC Comics</a>" in home
+        assert 'aria-current="page"' in home.split("</a>", 1)[0]
+        nested = sidebar(child_url)
+        assert 'aria-current="page"' not in nested.split("</a>", 1)[0]
+        assert 'aria-current="page">DC Comics</a>' in nested
+
+        session.add(Folder(name="Manga", path="Manga"))
+        session.commit()
+        multiple = sidebar("/reader/")
+        assert ">comics</a>" in multiple
+        assert ">Manga</a>" in multiple
+
+
 def test_folder_tree_and_sidebar_counts_without_ongoing_table(reader_ui_app):
     _, db_file, engine, _ = reader_ui_app
 
